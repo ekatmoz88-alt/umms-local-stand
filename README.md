@@ -1,5 +1,7 @@
 # UMMS Local SOAP Stand
 
+[![Local SOAP stand CI](https://github.com/ekatmoz88-alt/umms-local-stand/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ekatmoz88-alt/umms-local-stand/actions/workflows/tests.yml) · [React project site](https://umms-local-stand-asme-bb0d.vercel.app)
+
 Локальный тестовый стенд для проверки отправки SOAP 1.1-запросов C# SOAP-прокси UMMS.
 
 ## Что проверяет
@@ -25,6 +27,19 @@
 9. `searchPersonFile`
 
 Список должен быть сверен с конкретной версией `UmmsNp.cs` перед публикацией результатов аудита.
+
+## React-сайт и CLI-проверка
+
+- Сайт проекта: [umms-local-stand-asme-bb0d.vercel.app](https://umms-local-stand-asme-bb0d.vercel.app)
+- Исходники сайта: `web/` (React + Vite).
+- Одна команда для локальной проверки Python-тестов и production-сборки сайта:
+
+```bash
+bash scripts/check.sh
+```
+
+GitHub Actions запускает Python-тесты и production-сборку React на каждый push в `main` и pull request в `main`.
+
 
 ## Выборка контракта из исходного proxy
 
