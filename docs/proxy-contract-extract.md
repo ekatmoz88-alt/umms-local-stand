@@ -55,15 +55,59 @@
 
 ### 3.1 Сигнатуры методов
 
+Каждая операция ниже имеет собственный заголовок-якорь. Ссылки из карточек веб-страницы ведут прямо к соответствующей сигнатуре.
+
+#### getAddressDetail
+
 ```csharp
 getAddressDetailResponseReturn getAddressDetail(getAddressDetailArg0 arg0);
+```
+
+#### getCountryDictionary
+
+```csharp
 getCountryDictionaryResponseReturn getCountryDictionary();
+```
+
+#### getDocumentDetail
+
+```csharp
 getDocumentDetailResponseReturn getDocumentDetail(getDocumentDetailArg0 arg0);
+```
+
+#### getPersonAddresses
+
+```csharp
 getPersonAddressesResponseReturn getPersonAddresses(getPersonAddressesArg0 arg0);
+```
+
+#### getPersonCasesInfo
+
+```csharp
 getPersonCasesInfoResponseReturn getPersonCasesInfo(getPersonCasesInfoArg0 arg0);
+```
+
+#### getPersonDocuments
+
+```csharp
 getPersonDocumentsResponseReturn getPersonDocuments(getPersonDocumentsArg0 arg0);
+```
+
+#### issueNewDocument
+
+```csharp
 issueNewDocumentResponseReturn issueNewDocument(issueNewDocumentArg0 arg0);
+```
+
+#### rollbackIssueNewDocument
+
+```csharp
 rollbackIssueNewDocumentResponseReturn rollbackIssueNewDocument(rollbackIssueNewDocumentArg0 arg0);
+```
+
+#### searchPersonFile
+
+```csharp
 searchPersonFileResponseReturn searchPersonFile(searchPersonFileArg0 arg0);
 ```
 
