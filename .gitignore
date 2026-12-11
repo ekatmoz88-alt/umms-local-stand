@@ -6,3 +6,7 @@ requests/
 *.exe
 *.dll
 *.pdb
+
+# React / Vite site
+web/node_modules/
+web/dist/
