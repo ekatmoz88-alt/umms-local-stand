@@ -30,7 +30,7 @@
 
 ## React-сайт и CLI-проверка
 
-- Сайт проекта: [umms-local-stand-asme-bb0d.vercel.app](https://umms-local-stand-asme-bb0d.vercel.app)
+- Сайт проекта: [umms-local-stand-asme-bb0d.vercel.app](https://umms-local-stand.vercel.app)
 - Исходники сайта: `web/` (React + Vite).
 - Одна команда для локальной проверки Python-тестов и production-сборки сайта:
 
