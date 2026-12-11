@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+requests/
+*.exe
+*.dll
+*.pdb
