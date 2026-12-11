@@ -1,0 +1,149 @@
+import { useState } from "react";
+
+const operations = [
+  ["01", "getAddressDetail", "Детализация адреса"],
+  ["02", "getCountryDictionary", "Справочник стран"],
+  ["03", "getDocumentDetail", "Детализация документа"],
+  ["04", "getPersonAddresses", "Адреса лица"],
+  ["05", "getPersonCasesInfo", "Сведения о делах лица"],
+  ["06", "getPersonDocuments", "Документы лица"],
+  ["07", "issueNewDocument", "Оформление нового документа"],
+  ["08", "rollbackIssueNewDocument", "Откат оформления"],
+  ["09", "searchPersonFile", "Поиск личного дела"]
+];
+
+const checks = [
+  ["HTTP endpoint", "GET /health"],
+  ["SOAP envelope", "SOAP 1.1 Envelope и Body"],
+  ["Namespace", "URI операции в SOAP Body"],
+  ["Allowlist", "Только 9 разрешённых имён операций"],
+  ["Mock response", "Тестовый SOAP-ответ от локальной заглушки"]
+];
+
+function Icon({ children }) {
+  return <span className="icon" aria-hidden="true">{children}</span>;
+}
+
+export default function App() {
+  const [active, setActive] = useState("overview");
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <main>
+      <header className="topbar">
+        <a className="brand" href="#top"><span className="brand-mark">U</span> UMMS <span className="muted">/ LOCAL STAND</span></a>
+        <nav>
+          <a href="#scope">Область проверки</a>
+          <a href="#operations">Операции</a>
+          <a href="#evidence">Доказательства</a>
+          <a className="github-link" href="https://github.com/ekatmoz88-alt/umms-local-stand" target="_blank" rel="noreferrer">GitHub <span>↗</span></a>
+        </nav>
+      </header>
+
+      <section className="hero" id="top">
+        <div className="hero-copy">
+          <div className="eyebrow"><span className="pulse" /> LOCAL TEST ENVIRONMENT <span className="eyebrow-line" /></div>
+          <h1>UMMS SOAP<br /><em>Local Stand</em></h1>
+          <p className="lead">Исследование SOAP-контракта и проверка обмена через локальную тестовую заглушку.</p>
+          <div className="hero-actions">
+            <a className="primary-button" href="https://github.com/ekatmoz88-alt/umms-local-stand" target="_blank" rel="noreferrer">Открыть репозиторий <span>↗</span></a>
+            <a className="text-button" href="#scope">Посмотреть устройство <span>↓</span></a>
+          </div>
+        </div>
+        <div className="hero-visual" aria-label="Схема локального SOAP обмена">
+          <div className="orbit orbit-one" /><div className="orbit orbit-two" />
+          <div className="core"><span>SOAP</span><small>1.1</small></div>
+          <div className="node node-client"><b>C#</b><small>proxy</small></div>
+          <div className="node node-mock"><b>MOCK</b><small>127.0.0.1</small></div>
+          <div className="connector connector-a" /><div className="connector connector-b" />
+          <div className="visual-caption">REQUEST <span>→</span> RESPONSE</div>
+        </div>
+        <div className="hero-foot">
+          <span>01 / TECHNICAL INVESTIGATION</span>
+          <span>SOAP 1.1 <i>•</i> C# PROXY <i>•</i> PYTHON MOCK</span>
+        </div>
+      </section>
+
+      <section className="metrics" aria-label="Состав проекта">
+        <div><strong>09</strong><span>SOAP-операций</span></div>
+        <div><strong>01</strong><span>локальная заглушка</span></div>
+        <div><strong>04</strong><span>автоматических теста Python</span></div>
+        <div><strong>0</strong><span>вызовов настоящего сервера</span></div>
+      </section>
+
+      <section className="section" id="scope">
+        <div className="section-heading">
+          <div><div className="eyebrow">01 — SCOPE</div><h2>Что именно<br /><em>проверяется</em></h2></div>
+          <p>Стенд принимает SOAP 1.1-запросы на loopback-интерфейсе и возвращает минимальный тестовый ответ. Это проверка транспортного контура, а не реализация UMMS.</p>
+        </div>
+        <div className="flow">
+          <div className="flow-card"><span className="step">01</span><Icon>⌘</Icon><b>C# SOAP proxy</b><small>Сгенерированный клиент</small></div>
+          <div className="flow-arrow">→</div>
+          <div className="flow-card"><span className="step">02</span><Icon>⇄</Icon><b>SOAP 1.1</b><small>Envelope · Body · Namespace</small></div>
+          <div className="flow-arrow">→</div>
+          <div className="flow-card accent"><span className="step">03</span><Icon>▣</Icon><b>Python mock</b><small>127.0.0.1:8099/mock</small></div>
+          <div className="flow-arrow">→</div>
+          <div className="flow-card"><span className="step">04</span><Icon>✓</Icon><b>Test response</b><small>Минимальный SOAP-ответ</small></div>
+        </div>
+        <div className="scope-note"><span>!</span><p><b>Важно:</b> заглушка работает только на 127.0.0.1. Она не предназначена для публикации в интернет и не содержит бизнес-логики UMMS.</p></div>
+      </section>
+
+      <section className="section operations-section" id="operations">
+        <div className="section-heading compact">
+          <div><div className="eyebrow">02 — CONTRACT MAP</div><h2>Девять SOAP-<em>операций</em></h2></div>
+          <p>Список восстановлен по исходному C# proxy. Полный исходный файл в репозитории не публикуется.</p>
+        </div>
+        <div className="operation-grid">
+          {operations.map(([num, name, label]) => (
+            <article className="operation" key={name}>
+              <span className="op-num">{num}</span><div><b>{name}</b><small>{label}</small></div><span className="op-arrow">↗</span>
+            </article>
+          ))}
+        </div>
+        <a className="inline-link" href="https://github.com/ekatmoz88-alt/umms-local-stand/blob/main/docs/proxy-contract-extract.md" target="_blank" rel="noreferrer">Читать выборку контракта и DTO <span>↗</span></a>
+      </section>
+
+      <section className="section evidence-section" id="evidence">
+        <div className="section-heading">
+          <div><div className="eyebrow">03 — VALIDATION</div><h2>Проверки и<br /><em>границы доказательств</em></h2></div>
+          <p>Автотесты проверяют обработку SOAP-сообщений самой заглушкой. Отдельно фиксируются вещи, которые этим способом доказать нельзя.</p>
+        </div>
+        <div className="evidence-layout">
+          <div className="check-list">
+            {checks.map(([name, desc], i) => <div className="check-row" key={name}><span className="check-index">0{i + 1}</span><span className="check-icon">✓</span><div><b>{name}</b><small>{desc}</small></div><span className="check-state">IN TESTS</span></div>)}
+          </div>
+          <aside className="not-proven">
+            <div className="not-proven-head"><span>BOUNDARIES</span><span className="warning-dot" /></div>
+            <h3>Не подтверждено</h3>
+            <ul>
+              <li>Совместимость с настоящим сервером UMMS</li>
+              <li>Бизнес-правила и реальные данные</li>
+              <li>Авторизация, TLS и рабочая сеть</li>
+              <li>Полнота и корректность серверных DTO</li>
+            </ul>
+          </aside>
+        </div>
+        <div className="result-strip"><span className="result-label">PREVIOUS LOCAL NEWMAN RUN</span><strong>9 / 9</strong><span>requests</span><i>·</i><strong>18 / 18</strong><span>assertions</span><i>·</i><strong className="zero">0</strong><span>failures</span><small>Исторический локальный прогон; не результат GitHub CI.</small></div>
+      </section>
+
+      <section className="section docs-section">
+        <div className="section-heading compact">
+          <div><div className="eyebrow">04 — PROJECT FILES</div><h2>Документы и <em>исходники</em></h2></div>
+          <p>Материалы для повторения проверки и изучения восстановленного контракта.</p>
+        </div>
+        <div className="docs-grid">
+          <a href="https://github.com/ekatmoz88-alt/umms-local-stand/blob/main/README.md" target="_blank" rel="noreferrer"><span>DOC / 01</span><b>README</b><small>Запуск стенда и команды</small><i>↗</i></a>
+          <a href="https://github.com/ekatmoz88-alt/umms-local-stand/blob/main/docs/proxy-contract-extract.md" target="_blank" rel="noreferrer"><span>DOC / 02</span><b>Contract extract</b><small>9 операций и связанные DTO</small><i>↗</i></a>
+          <a href="https://github.com/ekatmoz88-alt/umms-local-stand/blob/main/docs/test-scope.md" target="_blank" rel="noreferrer"><span>DOC / 03</span><b>Test scope</b><small>Что проверяется и что нет</small><i>↗</i></a>
+          <a href="https://github.com/ekatmoz88-alt/umms-local-stand/blob/main/docs/test-protocol.md" target="_blank" rel="noreferrer"><span>DOC / 04</span><b>Test protocol</b><small>Форма фиксации результатов</small><i>↗</i></a>
+        </div>
+      </section>
+
+      <footer>
+        <a className="brand" href="#top"><span className="brand-mark">U</span> UMMS <span className="muted">/ LOCAL STAND</span></a>
+        <span>Independent technical investigation · Local mock only</span>
+        <a href="https://github.com/ekatmoz88-alt/umms-local-stand" target="_blank" rel="noreferrer">SOURCE ON GITHUB ↗</a>
+      </footer>
+    </main>
+  );
+}
