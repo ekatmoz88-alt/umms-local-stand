@@ -1,6 +1,6 @@
 # UMMS Local SOAP Stand
 
-[![Local SOAP stand CI](https://github.com/ekatmoz88-alt/umms-local-stand/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ekatmoz88-alt/umms-local-stand/actions/workflows/tests.yml) · [React project site](https://umms-local-stand-asme-bb0d.vercel.app)
+[![Local SOAP stand CI](https://github.com/ekatmoz88-alt/umms-local-stand/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ekatmoz88-alt/umms-local-stand/actions/workflows/tests.yml) · [React project site](https://umms-local-stand.vercel.app)
 
 Локальный тестовый стенд для проверки отправки SOAP 1.1-запросов C# SOAP-прокси UMMS.
 
