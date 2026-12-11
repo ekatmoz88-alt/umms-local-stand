@@ -1,13 +1,15 @@
+const contractUrl = "https://github.com/ekatmoz88-alt/umms-local-stand/blob/main/docs/proxy-contract-extract.md";
+
 const operations = [
-  ["01", "getAddressDetail", "Детализация адреса"],
-  ["02", "getCountryDictionary", "Справочник стран"],
-  ["03", "getDocumentDetail", "Детализация документа"],
-  ["04", "getPersonAddresses", "Адреса лица"],
-  ["05", "getPersonCasesInfo", "Сведения о делах лица"],
-  ["06", "getPersonDocuments", "Документы лица"],
-  ["07", "issueNewDocument", "Оформление нового документа"],
-  ["08", "rollbackIssueNewDocument", "Откат оформления"],
-  ["09", "searchPersonFile", "Поиск личного дела"]
+  ["01", "getAddressDetail", "Детализация адреса", "getaddressdetail"],
+  ["02", "getCountryDictionary", "Справочник стран", "getcountrydictionary"],
+  ["03", "getDocumentDetail", "Детализация документа", "getdocumentdetail"],
+  ["04", "getPersonAddresses", "Адреса лица", "getpersonaddresses"],
+  ["05", "getPersonCasesInfo", "Сведения о делах лица", "getpersoncasesinfo"],
+  ["06", "getPersonDocuments", "Документы лица", "getpersondocuments"],
+  ["07", "issueNewDocument", "Оформление нового документа", "issuenewdocument"],
+  ["08", "rollbackIssueNewDocument", "Откат оформления", "rollbackissuenewdocument"],
+  ["09", "searchPersonFile", "Поиск личного дела", "searchpersonfile"]
 ];
 
 const checks = [
@@ -89,13 +91,21 @@ export default function App() {
           <p>Список восстановлен по исходному C# proxy. Полный исходный файл в репозитории не публикуется.</p>
         </div>
         <div className="operation-grid">
-          {operations.map(([num, name, label]) => (
-            <article className="operation" key={name}>
-              <span className="op-num">{num}</span><div><b>{name}</b><small>{label}</small></div><span className="op-arrow">↗</span>
-            </article>
+          {operations.map(([num, name, label, anchor]) => (
+            <a
+              className="operation"
+              key={name}
+              href={`${contractUrl}#${anchor}`}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`${name}: открыть сигнатуру в выборке контракта`}
+              title="Открыть сигнатуру операции в выборке контракта"
+            >
+              <span className="op-num">{num}</span><div><b>{name}</b><small>{label}</small></div><span className="op-arrow" aria-hidden="true">↗</span>
+            </a>
           ))}
         </div>
-        <a className="inline-link" href="https://github.com/ekatmoz88-alt/umms-local-stand/blob/main/docs/proxy-contract-extract.md" target="_blank" rel="noreferrer">Читать выборку контракта и DTO <span>↗</span></a>
+        <a className="inline-link" href={contractUrl} target="_blank" rel="noreferrer">Читать выборку контракта и DTO <span>↗</span></a>
       </section>
 
       <section className="section evidence-section" id="evidence">
@@ -128,7 +138,7 @@ export default function App() {
         </div>
         <div className="docs-grid">
           <a href="https://github.com/ekatmoz88-alt/umms-local-stand/blob/main/README.md" target="_blank" rel="noreferrer"><span>DOC / 01</span><b>README</b><small>Запуск стенда и команды</small><i>↗</i></a>
-          <a href="https://github.com/ekatmoz88-alt/umms-local-stand/blob/main/docs/proxy-contract-extract.md" target="_blank" rel="noreferrer"><span>DOC / 02</span><b>Contract extract</b><small>9 операций и связанные DTO</small><i>↗</i></a>
+          <a href={contractUrl} target="_blank" rel="noreferrer"><span>DOC / 02</span><b>Contract extract</b><small>9 операций и связанные DTO</small><i>↗</i></a>
           <a href="https://github.com/ekatmoz88-alt/umms-local-stand/blob/main/docs/test-scope.md" target="_blank" rel="noreferrer"><span>DOC / 03</span><b>Test scope</b><small>Что проверяется и что нет</small><i>↗</i></a>
           <a href="https://github.com/ekatmoz88-alt/umms-local-stand/blob/main/docs/test-protocol.md" target="_blank" rel="noreferrer"><span>DOC / 04</span><b>Test protocol</b><small>Форма фиксации результатов</small><i>↗</i></a>
         </div>
