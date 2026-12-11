@@ -1,5 +1,3 @@
-import { useState } from "react";
-
 const operations = [
   ["01", "getAddressDetail", "Детализация адреса"],
   ["02", "getCountryDictionary", "Справочник стран"],
@@ -25,9 +23,6 @@ function Icon({ children }) {
 }
 
 export default function App() {
-  const [active, setActive] = useState("overview");
-  const [expanded, setExpanded] = useState(false);
-
   return (
     <main>
       <header className="topbar">
