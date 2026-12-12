@@ -17,6 +17,7 @@ import logging
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from xml.etree import ElementTree as ET
+from xml.sax.saxutils import escape
 
 HOST, PORT, PATH = "127.0.0.1", 8099, "/mock"
 
@@ -24,6 +25,10 @@ SOAP_ENV_NS = "http://schemas.xmlsoap.org/soap/envelope/"
 NP_NS       = "http://np.ws.umms.fms.gov.ru/"
 UMMS_NP_NS  = "http://umms.fms.gov.ru/umms-np"
 CORE_NS     = "http://umms.fms.gov.ru/core"
+
+# Backward-compat aliases (используются в tests/test_mock_server.py)
+SOAP_NS = SOAP_ENV_NS
+UMMS_NS = NP_NS
 
 OPERATIONS = (
     "getPersonAddresses", "getPersonDocuments", "getCountryDictionary",
@@ -35,8 +40,6 @@ logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("umms-mock")
 
-# Ответы: <op>Response в NP_NS (default), return/out — без namespace,
-# содержимое — с явными префиксами.
 TEMPLATES = {
     "getPersonAddresses": (
         '<{op}Response xmlns="{np}" xmlns:u="{u}">'
@@ -80,11 +83,11 @@ TEMPLATES = {
         '</out></return></{op}Response>'
     ),
     "issueNewDocument": (
-        '<{op}Response xmlns="{np}">'
+        '<{op}Response xmlns="{np}" xmlns:u="{u}">'
         '<return><out></out></return></{op}Response>'
     ),
     "rollbackIssueNewDocument": (
-        '<{op}Response xmlns="{np}">'
+        '<{op}Response xmlns="{np}" xmlns:u="{u}">'
         '<return><out></out></return></{op}Response>'
     ),
     "searchPersonFile": (
@@ -97,7 +100,9 @@ TEMPLATES = {
 
 
 def build_envelope(operation: str) -> bytes:
-    body = TEMPLATES[operation].format(op=operation, np=NP_NS, u=UMMS_NP_NS, c=CORE_NS)
+    body = TEMPLATES[operation].format(
+        op=operation, np=NP_NS, u=UMMS_NP_NS, c=CORE_NS,
+    )
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         f'<soapenv:Envelope xmlns:soapenv="{SOAP_ENV_NS}">'
@@ -108,8 +113,6 @@ def build_envelope(operation: str) -> bytes:
 
 
 def build_fault(code: str, message: str) -> bytes:
-    # Экранируем спецсимволы, чтобы не сломать XML на произвольном тексте
-    from xml.sax.saxutils import escape
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         f'<soapenv:Envelope xmlns:soapenv="{SOAP_ENV_NS}">'
@@ -121,21 +124,21 @@ def build_fault(code: str, message: str) -> bytes:
     return xml.encode("utf-8")
 
 
-def parse_request(body: bytes) -> tuple[str | None, str | None]:
-    """Возвращает (operation, error). Одно из двух всегда None."""
+def parse_request(body: bytes) -> tuple[str | None, str | None, int]:
+    """Возвращает (operation, error, http_status)."""
     try:
         root = ET.fromstring(body)
     except ET.ParseError as e:
-        return None, f"XML parse error: {e}"
+        return None, f"XML parse error: {e}", 400
 
     if root.tag != f"{{{SOAP_ENV_NS}}}Envelope":
-        return None, f"Expected SOAP 1.1 Envelope, got {root.tag!r}"
+        return None, f"Expected SOAP 1.1 Envelope, got {root.tag!r}", 400
 
     body_el = root.find(f"{{{SOAP_ENV_NS}}}Body")
     if body_el is None:
-        return None, "Missing SOAP Body"
+        return None, "Missing SOAP Body", 400
     if len(body_el) == 0:
-        return None, "Empty SOAP Body"
+        return None, "Empty SOAP Body", 400
 
     op_el = body_el[0]
     tag = op_el.tag
@@ -145,11 +148,11 @@ def parse_request(body: bytes) -> tuple[str | None, str | None]:
         ns, local = "", tag
 
     if ns != NP_NS:
-        return None, f"Wrong operation namespace: {ns!r} (expected {NP_NS!r})"
+        return None, f"Wrong operation namespace: {ns!r} (expected {NP_NS!r})", 400
     if local not in OPERATIONS:
-        return None, f"Unknown operation: {local!r}"
+        return None, f"Unknown operation: {local!r}", 404
 
-    return local, None
+    return local, None, 200
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -164,21 +167,28 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", "0") or "0")
         body = self.rfile.read(length) if length else b""
         soap_action = self.headers.get("SOAPAction", "")
-        log.info("POST op-in=%r soapaction=%r bytes=%d",
+        log.info("POST path=%r soapaction=%r bytes=%d",
                  self.path, soap_action, len(body))
 
-        operation, error = parse_request(body)
+        operation, error, status = parse_request(body)
         if error:
-            log.warning("REJECT %s", error)
-            self._send(400, build_fault("Client", error), "text/xml; charset=utf-8")
+            log.warning("REJECT %d %s", status, error)
+            self._send(status, build_fault("Client", error),
+                       "text/xml; charset=utf-8")
             return
 
         log.info("OK op=%s", operation)
         self._send(200, build_envelope(operation), "text/xml; charset=utf-8")
 
     def do_GET(self) -> None:
-        if self.path.split("?", 1)[0] == "/":
-            lines = ["UMMS local SOAP mock", f"POST http://{HOST}:{PORT}{PATH}",
+        path = self.path.split("?", 1)[0]
+        if path == "/health":
+            self._send(200, b'{"status":"ok"}\n', "application/json")
+            return
+        if path == "/":
+            lines = ["UMMS local SOAP mock",
+                     f"POST http://{HOST}:{PORT}{PATH}",
+                     f"GET  http://{HOST}:{PORT}/health",
                      "", "Operations:"]
             lines += [f"  - {op}" for op in OPERATIONS]
             self._send(200, ("\n".join(lines) + "\n").encode(),
@@ -197,7 +207,7 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def log_message(self, fmt, *args):  # noqa: A003
-        pass  # логируем сами
+        pass
 
 
 def main() -> int:
