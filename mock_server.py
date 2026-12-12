@@ -98,7 +98,6 @@ TEMPLATES = {
     ),
 }
 
-
 def build_envelope(operation: str) -> bytes:
     body = TEMPLATES[operation].format(
         op=operation, np=NP_NS, u=UMMS_NP_NS, c=CORE_NS,
