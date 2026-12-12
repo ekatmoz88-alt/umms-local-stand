@@ -66,7 +66,7 @@ class TestMockServer(unittest.TestCase):
 
         demo_person = next(
             item for item in persons
-            if item.findtext(f"{{{DATA_NS}}}fio") == "Тестов Алексей Петрович"
+            if item.findtext(f"{{{DATA_NS}}}fio") == "Синтетический Павел Андреевич"
         )
         self.assertEqual(status, 200)
         self.assertEqual(
