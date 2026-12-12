@@ -13,11 +13,16 @@ const operations = [
 ];
 
 const checks = [
-  ["HTTP endpoint", "GET /health"],
-  ["SOAP envelope", "SOAP 1.1 Envelope и Body"],
-  ["Namespace", "URI операции в SOAP Body"],
-  ["Allowlist", "Только 9 разрешённых имён операций"],
-  ["Mock response", "Тестовый SOAP-ответ от локальной заглушки"]
+  ["Unit-тест", "Синтетические записи searchPersonFile"],
+  ["Unit-тест", "Экранирование XML-текста в ответе"],
+  ["Contract-тест", "SOAP Envelope, namespaces и поля ответа searchPersonFile"]
+];
+
+const mockOperations = [
+  "searchPersonFile", "getPersonDocuments", "getDocumentDetail",
+  "issueNewDocument", "processS2", "processS3", "processS4",
+  "rollbackIssueNewDocument", "rollbackS2", "rollbackS3",
+  "rollbackS4", "authorize"
 ];
 
 function Icon({ children }) {
@@ -62,9 +67,9 @@ export default function App() {
       </section>
 
       <section className="metrics" aria-label="Состав проекта">
-        <div><strong>09</strong><span>SOAP-операций</span></div>
-        <div><strong>01</strong><span>локальная заглушка</span></div>
-        <div><strong>04</strong><span>автоматических теста Python</span></div>
+        <div><strong>09</strong><span>legacy-методов C# proxy</span></div>
+        <div><strong>12</strong><span>обработчиков Python Mock</span></div>
+        <div><strong>03</strong><span>Python-теста</span></div>
         <div><strong>0</strong><span>вызовов настоящего сервера</span></div>
       </section>
 
@@ -87,8 +92,8 @@ export default function App() {
 
       <section className="section operations-section" id="operations">
         <div className="section-heading compact">
-          <div><div className="eyebrow">02 — CONTRACT MAP</div><h2>Девять SOAP-<em>операций</em></h2></div>
-          <p>Список восстановлен по исходному C# proxy. Полный исходный файл в репозитории не публикуется.</p>
+          <div><div className="eyebrow">02 — CONTRACT MAP</div><h2>Девять legacy SOAP-<em>методов</em></h2></div>
+          <p>Этот список восстановлен по доступному C# proxy. Это legacy-набор клиента, а не перечень обработчиков Python Mock.</p>
         </div>
         <div className="operation-grid">
           {operations.map(([num, name, label, anchor]) => (
@@ -106,12 +111,19 @@ export default function App() {
           ))}
         </div>
         <a className="inline-link" href={contractUrl} target="_blank" rel="noreferrer">Читать выборку контракта и DTO <span>↗</span></a>
+        <div className="section-heading compact" style={{marginTop: "42px"}}>
+          <div><div className="eyebrow">MOCK IMPLEMENTATION</div><h2>12 обработчиков <em>Python Mock</em></h2></div>
+          <p>Расширенный набор локальной заглушки. Эти обработчики не следует считать подтверждёнными операциями исходного legacy-сервиса.</p>
+        </div>
+        <div className="operation-grid">
+          {mockOperations.map((name, i) => <div className="operation" key={name}><span className="op-num">{String(i + 1).padStart(2, "0")}</span><div><b>{name}</b><small>Python Mock handler</small></div></div>)}
+        </div>
       </section>
 
       <section className="section evidence-section" id="evidence">
         <div className="section-heading">
           <div><div className="eyebrow">03 — VALIDATION</div><h2>Проверки и<br /><em>границы доказательств</em></h2></div>
-          <p>Автотесты проверяют обработку SOAP-сообщений самой заглушкой. Отдельно фиксируются вещи, которые этим способом доказать нельзя.</p>
+          <p>Сейчас Python-набор содержит два Unit-теста и один Contract-тест. Contract-тест проверяет только структуру ответа searchPersonFile.</p>
         </div>
         <div className="evidence-layout">
           <div className="check-list">
@@ -121,14 +133,14 @@ export default function App() {
             <div className="not-proven-head"><span>BOUNDARIES</span><span className="warning-dot" /></div>
             <h3>Не подтверждено</h3>
             <ul>
+              <li>Contract-покрытие остальных 11 Mock-обработчиков</li>
+              <li>Полная XSD-валидация: достоверная схема не получена</li>
               <li>Совместимость с настоящим сервером UMMS</li>
-              <li>Бизнес-правила и реальные данные</li>
-              <li>Авторизация, TLS и рабочая сеть</li>
-              <li>Полнота и корректность серверных DTO</li>
+              <li>Бизнес-правила, авторизация и рабочая сеть</li>
             </ul>
           </aside>
         </div>
-        <div className="result-strip"><span className="result-label">PREVIOUS LOCAL NEWMAN RUN</span><strong>9 / 9</strong><span>requests</span><i>·</i><strong>18 / 18</strong><span>assertions</span><i>·</i><strong className="zero">0</strong><span>failures</span><small>Исторический локальный прогон; не результат GitHub CI.</small></div>
+        <div className="result-strip"><span className="result-label">CURRENT PYTHON TEST SUITE</span><strong>3 / 3</strong><span>tests passed</span><i>·</i><strong className="zero">0</strong><span>failures</span><small>Локальный прогон unittest; Contract-тест охватывает только searchPersonFile.</small></div>
       </section>
 
       <section className="section docs-section">
