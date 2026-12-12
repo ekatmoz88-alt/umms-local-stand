@@ -54,9 +54,29 @@ class TestMockServer(unittest.TestCase):
             node.text
             for node in root.findall(f".//{{{DATA_NS}}}fio")
         ]
-        self.assertEqual(names, ["Иванов Иван Иванович", "Петров Петр Петрович"])
+        self.assertEqual(names, ["Иванов Иван Иванович", "Петров Петр Петрович", "Тестов Алексей Петрович"])
         count = root.find(f".//{{{DATA_NS}}}countItems")
-        self.assertEqual(count.text, "2")
+        self.assertEqual(count.text, "3")
+
+
+    def test_search_person_file_includes_synthetic_updated_document_fixture(self):
+        status, response_body = self.post_soap()
+        root = ET.fromstring(response_body)
+        persons = root.findall(f".//{{{DATA_NS}}}personFile")
+
+        demo_person = next(
+            item for item in persons
+            if item.findtext(f"{{{DATA_NS}}}fio") == "Тестов Алексей Петрович"
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(
+            demo_person.findtext(f"{{{DATA_NS}}}documentSeriesNumber"),
+            "9999 123456",
+        )
+        self.assertEqual(
+            demo_person.findtext(f"{{{DATA_NS}}}documentIssueDate"),
+            "2014-11-19",
+        )
 
     def test_search_person_file_escapes_xml_text(self):
         original_persons = mock_server.MOCK_PERSONS
