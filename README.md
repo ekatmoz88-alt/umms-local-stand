@@ -1,30 +1,64 @@
-# Reverse Engineering & Mocking: Legacy SOAP System (UMMS)
+# UMMS Local Stand: Legacy SOAP Analysis & Mock Testing
 
-[![Local SOAP stand CI](https://github.com/ekatmoz88-alt/umms-local-stand/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ekatmoz88-alt/umms-local-stand/actions/workflows/tests.yml) 
-[![Live Demo](https://img.shields.io/badge/Vercel-Live-black?logo=vercel)](https://umms-local-stand.vercel.app)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10+-blue.svg)]()
-[![C#](https://img.shields.io/badge/C%23-WPF-green.svg)]()
+[![Local SOAP stand CI](https://github.com/ekatmoz88-alt/umms-local-stand/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ekatmoz88-alt/umms-local-stand/actions/workflows/tests.yml)
+![Python 3.10+](https://img.shields.io/badge/Python-3.10+-blue.svg)
 
-## 📌 О проекте
-Этот репозиторий — результат исследования (Reverse Engineering) устаревшей корпоративной системы на базе C# (WPF) и Java (JAX-WS), которая использовалась для учета документов и миграции. 
+Репозиторий демонстрирует исследование legacy SOAP-интеграции UMMS и создание локального стенда, который позволяет проверять SOAP-взаимодействие без подключения к закрытой инфраструктуре.
 
-**Цель проекта:**
-1. Восстановить утраченный SOAP-контракт (WSDL) по декомпилированному C#-клиенту.
-2. Создать локальный Mock-сервер на Python для тестирования без доступа к закрытой инфраструктуре.
-3. Провести аудит безопасности и задокументировать уязвимости.
+Проект объединяет два направления работы.
 
-> **Обезличивание:** Все реальные названия организаций, ФИО и адреса в проекте заменены на вымышленные (в соответствии с NDA). Проект не подключается к реальным серверам.
+## 1. System Documentation
 
-## 🛠 Ключевые компетенции (Что было сделано)
-*   **Reverse Engineering:** Анализ IL-кода C# (через `ILSpy`) и байт-кода Java (`javap`) для восстановления структуры 14+ SOAP-операций (включая `processS3`, `processS4`, `rollbackS4`).
-*   **Разработка Mock-сервера:** Написан локальный SOAP 1.1 сервер (`mock_server.py`), который имитирует ответы реальной системы и обрабатывает XML строго по XSD-схеме.
-*   **Документирование API:** Создана спецификация [API.md](docs/API.md) с примерами запросов и ответов.
-*   **Аудит безопасности:** Найдены и описаны уязвимости в [security-audit.md](docs/security-audit.md): хардкод ключей шифрования (`"password"`), передача ПДн по HTTP, логирование персональных данных в открытом виде.
+- Анализ архитектуры клиент-серверного взаимодействия по доступным артефактам.
+- Восстановление и описание SOAP-контракта в [API Reference](docs/API.md).
+- Документирование ограничений и результатов исследования.
+- [Отчет по безопасности](docs/security-audit.md).
 
-## 🚀 Быстрый старт
+## 2. Reverse Engineering & Local Testing
+
+- Анализ декомпилированного C#-кода с помощью ILSpy и исследование Java-артефактов.
+- Реализация локального SOAP 1.1 Mock-сервера на Python в `mock_server.py`.
+- Автоматические тесты на Python (`unittest`).
+- Вспомогательный C# smoke-test-клиент `StandTest.cs` для девяти legacy-методов из локально полученного SOAP proxy.
+
+## Возможности и ограничения стенда
+
+- Mock-сервер содержит обработчики **12 именованных SOAP-операций**: `searchPersonFile`, `getPersonDocuments`, `getDocumentDetail`, `issueNewDocument`, `processS2`, `processS3`, `processS4`, `rollbackIssueNewDocument`, `rollbackS2`, `rollbackS3`, `rollbackS4` и `authorize`.
+- `StandTest.cs` проверяет девять методов legacy proxy. Это smoke test доступности методов, а не проверка всей бизнес-логики.
+- Сервер разбирает XML, ищет SOAP Body в пространстве имен SOAP 1.1 и извлекает имя операции. Он **не выполняет полную XSD-валидацию** и не проверяет namespace самой операции.
+- Успешный ответ Mock-сервера подтверждает только работу заглушки, но не доказывает соответствие поведения реального сервера.
+- В ответах текстовые значения экранируются перед вставкой в XML.
+- Используются синтетические тестовые записи. Реальные персональные данные в тестовые наборы добавлять нельзя.
+
+## Быстрый старт
+
+Требуется Python 3.10 или новее. Внешние Python-пакеты для Mock-сервера не нужны.
+
 ```bash
-# 1. Запуск Mock-сервера (используется только стандартная библиотека Python)
+# Запуск локального SOAP Mock-сервера
 python3 mock_server.py
 
-# 2. Проверка тестов (в другом терминале)
+# Запуск тестов в другом терминале
 python3 -m unittest discover -s tests -v
+```
+
+Сервер принимает POST-запросы по адресу `http://127.0.0.1:8099/mock`. Проверка состояния доступна по адресу `http://127.0.0.1:8099/health`.
+
+## Пример SOAP-запроса
+
+```bash
+curl -X POST "http://127.0.0.1:8099/mock" \
+  -H "Content-Type: text/xml; charset=utf-8" \
+  -d '<?xml version="1.0"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <searchPersonFile xmlns="http://ws.np.integration.umms.fms.gov.ru/"/>
+  </soap:Body>
+</soap:Envelope>'
+```
+
+Подробности контракта и примеры операций приведены в [docs/API.md](docs/API.md).
+
+## Границы доказательств
+
+Этот репозиторий описывает результаты анализа доступных артефактов и поведение локальной заглушки. Он не содержит полного исходного кода промышленной системы, не подключается к ее серверам и не заменяет проверку оригинального WSDL, XSD или интеграционные испытания с реальным сервисом.
