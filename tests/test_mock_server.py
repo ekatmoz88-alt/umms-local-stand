@@ -12,6 +12,7 @@ import mock_server
 
 SOAP_NS = "http://schemas.xmlsoap.org/soap/envelope/"
 DATA_NS = "http://umms.fms.gov.ru/integration/np"
+NP_NS = "http://ws.np.integration.umms.fms.gov.ru/"
 SEARCH_REQUEST = (
     '<?xml version="1.0"?>'
     '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">'
@@ -80,6 +81,42 @@ class TestMockServer(unittest.TestCase):
             self.assertEqual(place.text, "Город <Тест> & область")
         finally:
             mock_server.MOCK_PERSONS = original_persons
+
+
+    def test_response_contract_structure(self):
+        """Проверяет структуру SOAP-ответа searchPersonFile по восстановленному контракту."""
+        status, response_body = self.post_soap()
+        root = ET.fromstring(response_body)
+
+        # 1. SOAP Envelope и Body должны находиться в SOAP 1.1 namespace.
+        self.assertEqual(root.tag, f"{{{SOAP_NS}}}Envelope")
+        soap_ns = {"soap": SOAP_NS}
+        body_elem = root.find("soap:Body", soap_ns)
+        self.assertIsNotNone(body_elem, "Тег SOAP Body отсутствует")
+
+        # 2. Элемент ответа использует namespace SOAP-операции.
+        ns = {"ws": NP_NS, "u": DATA_NS}
+        response_elem = body_elem.find("ws:searchPersonFileResponse", ns)
+        self.assertIsNotNone(response_elem, "Элемент searchPersonFileResponse не найден")
+
+        # 3. Записи и поля данных используют namespace UMMS NP.
+        person_files = response_elem.findall(".//u:personFile", ns)
+        self.assertGreater(len(person_files), 0, "Список personFile пуст или отсутствует")
+
+        first_person = person_files[0]
+        fio_elem = first_person.find("u:fio", ns)
+        self.assertIsNotNone(fio_elem, "Поле fio отсутствует")
+        self.assertTrue(fio_elem.text and fio_elem.text.strip(), "Поле fio пустое")
+
+        doc_elem = first_person.find("u:documentSeriesNumber", ns)
+        self.assertIsNotNone(doc_elem, "Поле documentSeriesNumber отсутствует")
+
+        # 4. Счётчик должен совпадать с фактическим количеством записей.
+        count_elem = response_elem.find(".//u:countItems", ns)
+        self.assertIsNotNone(count_elem, "Поле countItems отсутствует")
+        self.assertEqual(int(count_elem.text), len(person_files))
+
+        self.assertEqual(status, 200)
 
 
 if __name__ == "__main__":
