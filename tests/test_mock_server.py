@@ -54,7 +54,7 @@ class TestMockServer(unittest.TestCase):
             node.text
             for node in root.findall(f".//{{{DATA_NS}}}fio")
         ]
-        self.assertEqual(names, ["Иванов Иван Иванович", "Петров Петр Петрович", "Тестов Алексей Петрович"])
+        self.assertEqual(names, ["Иванов Иван Иванович", "Петров Петр Петрович", "Синтетический Павел Андреевич"])
         count = root.find(f".//{{{DATA_NS}}}countItems")
         self.assertEqual(count.text, "3")
 
@@ -71,11 +71,11 @@ class TestMockServer(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(
             demo_person.findtext(f"{{{DATA_NS}}}documentSeriesNumber"),
-            "9999 123456",
+            "8888 654321",
         )
         self.assertEqual(
             demo_person.findtext(f"{{{DATA_NS}}}documentIssueDate"),
-            "2014-11-19",
+            "2021-06-15",
         )
 
     def test_search_person_file_escapes_xml_text(self):
