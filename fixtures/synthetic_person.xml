@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PersonFile>
+  <Person>
+    <PersonID>550e8400-e29b-41d4-a716-446655440000</PersonID>
+    <LastName>ИВАНОВ</LastName>
+    <FirstName>ИВАН</FirstName>
+    <MiddleName>ИВАНОВИЧ</MiddleName>
+    <BirthDate>1980-01-01</BirthDate>
+    <Gender>М</Gender>
+    <BirthPlace>СССР, г. Москва</BirthPlace>
+    <IsHidden>false</IsHidden>
+  </Person>
+  <Documents>
+    <Document>
+      <DocumentID>1</DocumentID>
+      <PersonID>550e8400-e29b-41d4-a716-446655440000</PersonID>
+      <DocType>Паспорт гражданина РФ</DocType>
+      <Series>4510</Series>
+      <Number>123456</Number>
+      <IssueDate>2010-05-20</IssueDate>
+      <Issuer>ОВД района Хамовники г. Москвы</Issuer>
+      <Status>Действительный</Status>
+      <Reason>Первичная выдача</Reason>
+    </Document>
+    <Document>
+      <DocumentID>2</DocumentID>
+      <PersonID>550e8400-e29b-41d4-a716-446655440000</PersonID>
+      <DocType>Паспорт гражданина РФ</DocType>
+      <Series>4505</Series>
+      <Number>654321</Number>
+      <IssueDate>2005-02-15</IssueDate>
+      <Issuer>ОВД района Хамовники г. Москвы</Issuer>
+      <Status>Утерян</Status>
+      <Reason>Утрата паспорта</Reason>
+    </Document>
+  </Documents>
+  <Addresses>
+    <Address>
+      <AddressID>101</AddressID>
+      <PersonID>550e8400-e29b-41d4-a716-446655440000</PersonID>
+      <Type>Адрес регистрации по месту жительства</Type>
+      <Region>г. Москва</Region>
+      <City>Москва</City>
+      <Street>ул. Тверская</Street>
+      <House>1</House>
+      <Apartment>10</Apartment>
+      <ActualDate>2020-01-01</ActualDate>
+    </Address>
+  </Addresses>
+</PersonFile>
