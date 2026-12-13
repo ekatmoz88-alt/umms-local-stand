@@ -147,6 +147,15 @@ class Handler(BaseHTTPRequestHandler):
             """
 
         elif op in ("issueNewDocument", "processS2", "processS3", "processS4"):
+            # Бизнес-ошибка processS2: причина замены документа без newPersonData
+            if op == "processS2" and _has_replacement_reason_without_new_persondata(body):
+                self._send_error(
+                    500,
+                    "Причина замены документа, предусматривает изменение УД. "
+                    "Но новые данные не изменены или не указанны.",
+                )
+                return
+
             response_xml = f"""
             <{op}Response xmlns="{NP_NS}" xmlns:u="{UMMS_NP_NS}" xmlns:c="{CORE_NS}">
                 <return><out>
