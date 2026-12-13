@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
-           targetNamespace="http://ws.np.integration.umms.fms.gov.ru/"
-           elementFormDefault="qualified">
-
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="http://ws.np.integration.umms.fms.gov.ru/" xmlns:u="http://umms.fms.gov.ru/integration/np" elementFormDefault="qualified">
+  <xs:import namespace="http://umms.fms.gov.ru/integration/np" schemaLocation="np-types.xsd"/>
   <xs:element name="searchPersonFileResponse">
     <xs:complexType>
       <xs:sequence>
@@ -12,8 +10,8 @@
               <xs:element name="out">
                 <xs:complexType>
                   <xs:sequence>
-                    <xs:any namespace="##any" processContents="skip"
-                            minOccurs="0" maxOccurs="unbounded"/>
+                    <xs:element ref="u:countItems"/>
+                    <xs:element ref="u:personFile" minOccurs="0" maxOccurs="unbounded"/>
                   </xs:sequence>
                 </xs:complexType>
               </xs:element>
@@ -23,5 +21,4 @@
       </xs:sequence>
     </xs:complexType>
   </xs:element>
-
 </xs:schema>

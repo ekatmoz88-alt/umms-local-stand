@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="http://umms.fms.gov.ru/integration/np" elementFormDefault="qualified">
+  <xs:element name="countItems" type="xs:integer"/>
+  <xs:element name="personFile">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="personId" type="xs:string"/>
+        <xs:element name="fio" type="xs:string"/>
+        <xs:element name="birthDate" type="xs:string"/>
+        <xs:element name="birthPlace" type="xs:string"/>
+        <xs:element name="documentSeriesNumber" type="xs:string"/>
+        <xs:element name="documentIssueDate" type="xs:string"/>
+        <xs:element name="isHidden" type="xs:boolean"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>
