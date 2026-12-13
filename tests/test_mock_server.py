@@ -2,6 +2,7 @@ import os
 import sys
 import threading
 import unittest
+import urllib.error
 import urllib.request
 from http.server import HTTPServer
 from xml.etree import ElementTree as ET
