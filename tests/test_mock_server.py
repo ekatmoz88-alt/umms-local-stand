@@ -1,242 +1,177 @@
-#!/usr/bin/env python3
-"""
-UMMS Local SOAP 1.1 Mock Server
-Для локального тестирования SOAP-клиентов.
-Запуск: python3 mock_server.py
-"""
-import logging
+import os
 import sys
-import uuid
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import HTTPServer
 from xml.etree import ElementTree as ET
-from xml.sax.saxutils import escape
 
-HOST, PORT, PATH = "127.0.0.1", 8099, "/mock"
-SOAP_ENV_NS = "http://schemas.xmlsoap.org/soap/envelope/"
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+import mock_server
+
+
+SOAP_NS = "http://schemas.xmlsoap.org/soap/envelope/"
+DATA_NS = "http://umms.fms.gov.ru/integration/np"
 NP_NS = "http://ws.np.integration.umms.fms.gov.ru/"
-UMMS_NP_NS = "http://umms.fms.gov.ru/integration/np"
-CORE_NS = "http://umms.fms.gov.ru/core"
-
-# Синтетические записи для локальных тестов. Не использовать реальные ПДн.
-MOCK_PERSONS = [
-    {
-        "person_id": str(uuid.uuid4()), "fio": "Иванов Иван Иванович",
-        "birth_date": "1990-01-01", "birth_place": "г. Тестовый",
-        "doc_series": "1111", "doc_num": "222222",
-        "doc_date": "2020-01-01", "doc_issuer": "000-000"
-    },
-    {
-        "person_id": str(uuid.uuid4()), "fio": "Петров Петр Петрович",
-        "birth_date": "1985-05-05", "birth_place": "г. Примерный",
-        "doc_series": "3333", "doc_num": "444444",
-        "doc_date": "2015-05-05", "doc_issuer": "111-111"
-    },
-    {
-        # Полностью синтетическая запись для демонстрации обновлённого документа.
-        # Не содержит ФИО и реквизитов из реальных скриншотов.
-        "person_id": "demo-person-003", "fio": "Синтетический Павел Андреевич",
-        "birth_date": "1991-04-12", "birth_place": "г. Учебный",
-        "doc_series": "8888", "doc_num": "654321",
-        "doc_date": "2021-06-15", "doc_issuer": "000-000"
-    }
-]
-
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-log = logging.getLogger("umms-mock")
+SEARCH_REQUEST = (
+    '<?xml version="1.0"?>'
+    '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">'
+    '<soap:Body><searchPersonFile '
+    'xmlns="http://ws.np.integration.umms.fms.gov.ru/"/>'
+    '</soap:Body></soap:Envelope>'
+).encode("utf-8")
 
 
-def build_envelope(op: str, inner_xml: str) -> bytes:
-    xml = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        f'<soapenv:Envelope xmlns:soapenv="{SOAP_ENV_NS}">'
-        f'<soapenv:Body>{inner_xml}</soapenv:Body>'
-        '</soapenv:Envelope>'
-    )
-    return xml.encode("utf-8")
+class TestMockServer(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = HTTPServer(("127.0.0.1", 0), mock_server.Handler)
+        cls.port = cls.server.server_address[1]
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
 
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
 
-def parse_request(body: bytes) -> tuple[str | None, str | None]:
-    try:
-        root = ET.fromstring(body)
-        body_el = root.find(f"{{{SOAP_ENV_NS}}}Body")
-        if body_el is None or len(body_el) == 0:
-            return None, "Empty Body"
-        op_el = body_el[0]
-        tag = op_el.tag
-        if tag.startswith("{"):
-            _, local = tag[1:].split("}", 1)
-        else:
-            local = tag
-        return local, None
-    except ET.ParseError as e:
-        return None, f"XML error: {e}"
-
-
-def _has_replacement_reason_without_new_persondata(request_body: bytes) -> bool:
-    """
-    Бизнес-правило processS2: если reason содержит «замен»,
-    но newPersonData пуст/отсутствует — это ошибка
-    (наблюдалась в UmmsLog.txt, 2014-11-19 15:47:40).
-    """
-    try:
-        root = ET.fromstring(request_body)
-    except ET.ParseError:
-        return False
-    body_el = root.find(f"{{{SOAP_ENV_NS}}}Body")
-    if body_el is None or len(body_el) == 0:
-        return False
-    payload = body_el[0]
-    reason = None
-    for el in payload.iter():
-        local = el.tag.rsplit("}", 1)[-1] if "}" in el.tag else el.tag
-        if local in ("reason", "replacementReason"):
-            reason = (el.text or "").strip()
-            break
-    if not reason or "замен" not in reason.lower():
-        return False
-    has_new = any(
-        (el.text or "").strip()
-        for el in payload.iter()
-        if (el.tag.rsplit("}", 1)[-1] if "}" in el.tag else el.tag) == "newPersonData"
-    )
-    return not has_new
-
-
-class Handler(BaseHTTPRequestHandler):
-    def do_POST(self):
-        if self.path != PATH:
-            self.send_error(404)
-            return
-
-        length = int(self.headers.get("Content-Length", 0))
-        body = self.rfile.read(length)
-        op, err = parse_request(body)
-
-        if err:
-            self._send_error(400, err)
-            return
-
-        log.info("SOAP Вызов: %s", op)
-        response_xml = ""
-
-        if op == "searchPersonFile":
-            items = ""
-            for p in MOCK_PERSONS:
-                # Экранируем текстовые значения перед вставкой в XML.
-                safe_id = escape(p["person_id"])
-                safe_fio = escape(p["fio"])
-                safe_birth = escape(p["birth_date"])
-                safe_place = escape(p["birth_place"])
-                safe_series = escape(p["doc_series"])
-                safe_num = escape(p["doc_num"])
-                safe_date = escape(p["doc_date"])
-                items += f"""
-                <u:personFile>
-                    <u:personId>{safe_id}</u:personId>
-                    <u:fio>{safe_fio}</u:fio>
-                    <u:birthDate>{safe_birth}</u:birthDate>
-                    <u:birthPlace>{safe_place}</u:birthPlace>
-                    <u:documentSeriesNumber>{safe_series} {safe_num}</u:documentSeriesNumber>
-                    <u:documentIssueDate>{safe_date}</u:documentIssueDate>
-                    <u:isHidden>false</u:isHidden>
-                </u:personFile>
-                """
-            response_xml = f"""
-            <{op}Response xmlns="{NP_NS}" xmlns:u="{UMMS_NP_NS}">
-                <return><out>
-                    <u:countItems>{len(MOCK_PERSONS)}</u:countItems>
-                    {items}
-                </out></return>
-            </{op}Response>
-            """
-
-        elif op in ("getPersonDocuments", "getDocumentDetail"):
-            p = MOCK_PERSONS[0]
-            safe_id = escape(p["person_id"])
-            safe_last_name = escape(p["fio"].split()[0])
-            safe_series = escape(p["doc_series"])
-            safe_num = escape(p["doc_num"])
-            safe_date = escape(p["doc_date"])
-            safe_issuer = escape(p["doc_issuer"])
-            response_xml = f"""
-            <{op}Response xmlns="{NP_NS}" xmlns:u="{UMMS_NP_NS}" xmlns:c="{CORE_NS}">
-                <return><out>
-                    <u:personId>{safe_id}</u:personId>
-                    <u:itemCount>1</u:itemCount>
-                    <u:lstPersonDocument>
-                        <c:person><c:personId>{safe_id}</c:personId><c:lastName>{safe_last_name}</c:lastName></c:person>
-                        <c:document>
-                            <c:series>{safe_series}</c:series>
-                            <c:number>{safe_num}</c:number>
-                            <c:issued>{safe_date}</c:issued>
-                            <c:authority>{safe_issuer}</c:authority>
-                        </c:document>
-                    </u:lstPersonDocument>
-                </out></return>
-            </{op}Response>
-            """
-
-        elif op in ("issueNewDocument", "processS2", "processS3", "processS4"):
-            # Бизнес-ошибка processS2: причина замены документа без newPersonData
-            if op == "processS2" and _has_replacement_reason_without_new_persondata(body):
-                self._send_error(
-                    500,
-                    "Причина замены документа, предусматривает изменение УД. "
-                    "Но новые данные не изменены или не указанны.",
-                )
-                return
-
-            response_xml = f"""
-            <{op}Response xmlns="{NP_NS}" xmlns:u="{UMMS_NP_NS}" xmlns:c="{CORE_NS}">
-                <return><out>
-                    <u:newPdd>
-                        <c:person><c:personId>00000000-0000-0000-0000-000000000000</c:personId></c:person>
-                        <c:document><c:series>0000</c:series><c:number>000000</c:number></c:document>
-                    </u:newPdd>
-                </out></return>
-            </{op}Response>
-            """
-
-        elif op in ("rollbackIssueNewDocument", "rollbackS2", "rollbackS3", "rollbackS4", "authorize"):
-            response_xml = f'<{op}Response xmlns="{NP_NS}"/>'
-
-        else:
-            self._send_error(400, f"Unknown operation {op}")
-            return
-
-        self._send(200, build_envelope(op, response_xml), "text/xml; charset=utf-8")
-
-    def do_GET(self):
-        if self.path == "/health":
-            self._send(200, b'{"status":"ok"}', "application/json")
-        else:
-            self.send_error(404)
-
-    def _send(self, status: int, body: bytes, ctype: str):
-        self.send_response(status)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-    def _send_error(self, status: int, msg: str):
-        fault = (
-            '<soapenv:Fault>'
-            '<faultcode>soapenv:Server</faultcode>'
-            f'<faultstring>{escape(msg)}</faultstring>'
-            '</soapenv:Fault>'
+    def post_soap(self, body=SEARCH_REQUEST):
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/mock",
+            data=body,
+            headers={"Content-Type": "text/xml; charset=utf-8"},
         )
-        self._send(status, build_envelope("Fault", fault), "text/xml; charset=utf-8")
+        with urllib.request.urlopen(request) as response:
+            return response.status, response.read()
 
+    def test_search_person_file_returns_synthetic_records(self):
+        status, response_body = self.post_soap()
+        root = ET.fromstring(response_body)
 
-def main():
-    server = HTTPServer((HOST, PORT), Handler)
-    log.info("Mock UMMS запущен на http://%s:%s%s", HOST, PORT, PATH)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        log.info("Остановка сервера...")
+        self.assertEqual(status, 200)
+        names = [
+            node.text
+            for node in root.findall(f".//{{{DATA_NS}}}fio")
+        ]
+        self.assertEqual(names, ["Иванов Иван Иванович", "Петров Петр Петрович", "Синтетический Павел Андреевич"])
+        count = root.find(f".//{{{DATA_NS}}}countItems")
+        self.assertEqual(count.text, "3")
+
+    def test_search_person_file_includes_synthetic_updated_document_fixture(self):
+        status, response_body = self.post_soap()
+        root = ET.fromstring(response_body)
+        persons = root.findall(f".//{{{DATA_NS}}}personFile")
+
+        demo_person = next(
+            item for item in persons
+            if item.findtext(f"{{{DATA_NS}}}fio") == "Синтетический Павел Андреевич"
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(
+            demo_person.findtext(f"{{{DATA_NS}}}documentSeriesNumber"),
+            "8888 654321",
+        )
+        self.assertEqual(
+            demo_person.findtext(f"{{{DATA_NS}}}documentIssueDate"),
+            "2021-06-15",
+        )
+
+    def test_search_person_file_escapes_xml_text(self):
+        original_persons = mock_server.MOCK_PERSONS
+        mock_server.MOCK_PERSONS = [{
+            "person_id": "test-id",
+            "fio": 'Тест <admin> & "QA"',
+            "birth_date": "1990-01-01",
+            "birth_place": "Город <Тест> & область",
+            "doc_series": "1111",
+            "doc_num": "222222",
+            "doc_date": "2020-01-01",
+            "doc_issuer": "000-000",
+        }]
+        try:
+            status, response_body = self.post_soap()
+            root = ET.fromstring(response_body)
+            fio = root.find(f".//{{{DATA_NS}}}fio")
+            place = root.find(f".//{{{DATA_NS}}}birthPlace")
+
+            self.assertEqual(status, 200)
+            self.assertEqual(fio.text, 'Тест <admin> & "QA"')
+            self.assertEqual(place.text, "Город <Тест> & область")
+        finally:
+            mock_server.MOCK_PERSONS = original_persons
+
+    def test_response_contract_structure(self):
+        """Проверяет структуру SOAP-ответа searchPersonFile по восстановленному контракту."""
+        status, response_body = self.post_soap()
+        root = ET.fromstring(response_body)
+
+        self.assertEqual(root.tag, f"{{{SOAP_NS}}}Envelope")
+        soap_ns = {"soap": SOAP_NS}
+        body_elem = root.find("soap:Body", soap_ns)
+        self.assertIsNotNone(body_elem, "Тег SOAP Body отсутствует")
+
+        ns = {"ws": NP_NS, "u": DATA_NS}
+        response_elem = body_elem.find("ws:searchPersonFileResponse", ns)
+        self.assertIsNotNone(response_elem, "Элемент searchPersonFileResponse не найден")
+
+        person_files = response_elem.findall(".//u:personFile", ns)
+        self.assertGreater(len(person_files), 0, "Список personFile пуст или отсутствует")
+
+        first_person = person_files[0]
+        fio_elem = first_person.find("u:fio", ns)
+        self.assertIsNotNone(fio_elem, "Поле fio отсутствует")
+        self.assertTrue(fio_elem.text and fio_elem.text.strip(), "Поле fio пустое")
+
+        doc_elem = first_person.find("u:documentSeriesNumber", ns)
+        self.assertIsNotNone(doc_elem, "Поле documentSeriesNumber отсутствует")
+
+        count_elem = response_elem.find(".//u:countItems", ns)
+        self.assertIsNotNone(count_elem, "Поле countItems отсутствует")
+        self.assertEqual(int(count_elem.text), len(person_files))
+
+        self.assertEqual(status, 200)
+
+    def test_process_s2_business_error(self):
+        """processS2: причина замены без newPersonData → SOAP Fault (HTTP 500)."""
+        request = (
+            '<?xml version="1.0"?>'
+            '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">'
+            '<soap:Body>'
+            '<processS2 xmlns="http://ws.np.integration.umms.fms.gov.ru/" '
+            'xmlns:u="http://umms.fms.gov.ru/integration/np">'
+            '<arg0><u:reason>замена документа</u:reason></arg0>'
+            '</processS2>'
+            '</soap:Body></soap:Envelope>'
+        ).encode("utf-8")
+
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/mock",
+            data=request,
+            headers={"Content-Type": "text/xml; charset=utf-8"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                status, body = r.status, r.read()
+        except urllib.error.HTTPError as e:
+            status, body = e.code, e.read()
+
+        self.assertEqual(status, 500, f"expected HTTP 500, got {status}")
+        root = ET.fromstring(body)
+        fault = root.find(
+            "{http://schemas.xmlsoap.org/soap/envelope/}Body/"
+            "{http://schemas.xmlsoap.org/soap/envelope/}Fault"
+        )
+        self.assertIsNotNone(fault, "SOAP Fault not found in response")
+        faultstring = fault.findtext(
+            "{http://schemas.xmlsoap.org/soap/envelope/}faultstring"
+        )
+        self.assertIsNotNone(faultstring)
+        self.assertIn("Причина замены документа", faultstring)
+        self.assertIn("новые данные не изменены", faultstring)
 
 
 if __name__ == "__main__":
-    main()
+    unittest.main()
