@@ -72,6 +72,32 @@ def parse_request(body: bytes) -> tuple[str | None, str | None]:
         return None, f"XML error: {e}"
 
 
+
+def _has_replacement_reason_without_new_persondata(body: bytes) -> bool:
+    """Проверяет причину замены без новых персональных данных."""
+    try:
+        root = ET.fromstring(body)
+    except ET.ParseError:
+        return False
+
+    reason = None
+    has_new_persondata = False
+
+    for element in root.iter():
+        name = element.tag.rsplit("}", 1)[-1]
+
+        if name == "reason":
+            reason = (element.text or "").strip()
+        elif name == "newPersonData":
+            has_new_persondata = True
+
+    return (
+        bool(reason)
+        and "замен" in reason.casefold()
+        and not has_new_persondata
+    )
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path != PATH:
