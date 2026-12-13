@@ -1,17 +1,9 @@
 import unittest
-import os
 import threading
 import urllib.request
 from http.server import HTTPServer
-
+from lxml import etree
 import mock_server
-
-try:
-    from lxml import etree
-    LXML_AVAILABLE = True
-except ImportError:
-    LXML_AVAILABLE = False
-
 
 class TestXSDValidation(unittest.TestCase):
     @classmethod
@@ -24,45 +16,38 @@ class TestXSDValidation(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.server.shutdown()
-        cls.thread.join(timeout=2)
 
-    def _post(self, body: bytes):
-        req = urllib.request.Request(
-            f"http://127.0.0.1:{self.port}/mock",
-            data=body,
-            headers={"Content-Type": "text/xml; charset=utf-8", "SOAPAction": '""'},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=5) as r:
-            return r.status, r.read()
-
-    @unittest.skipUnless(LXML_AVAILABLE, "lxml not installed")
     def test_response_matches_xsd(self):
-        body = (
-            '<?xml version="1.0"?>'
-            '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">'
-            '<soap:Body>'
-            '<searchPersonFile xmlns="http://ws.np.integration.umms.fms.gov.ru/"/>'
-            '</soap:Body></soap:Envelope>'
-        ).encode()
-        status, xml_bytes = self._post(body)
-        self.assertEqual(status, 200)
-
-        xsd_path = os.path.join(
-            os.path.dirname(__file__), "..", "docs", "schema", "searchPersonFile.xsd"
-        )
+        """Проверяет, что ответ mock_server.py валиден по XSD-схеме."""
+        url = f"http://127.0.0.1:{self.port}/mock"
+        headers = {"Content-Type": "text/xml; charset=utf-8"}
+        body = b'''<?xml version="1.0"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+<soap:Body>
+<searchPersonFile xmlns="http://ws.np.integration.umms.fms.gov.ru/"/>
+</soap:Body>
+</soap:Envelope>'''
+        
+        req = urllib.request.Request(url, data=body, headers=headers)
+        with urllib.request.urlopen(req) as response:
+            response_text = response.read().decode("utf-8")
+        
+        # Парсим ответ
+        xml_doc = etree.fromstring(response_text.encode("utf-8"))
+        
+        # Загружаем XSD
+        xsd_path = "docs/schema/searchPersonFile.xsd"
         xsd_doc = etree.parse(xsd_path)
-        schema = etree.XMLSchema(xsd_doc)
-
-        root = etree.fromstring(xml_bytes)
-        soap_body = root.find(
-            "{http://schemas.xmlsoap.org/soap/envelope/}Body"
-        )
-        self.assertTrue(
-            schema.validate(soap_body[0]),
-            f"XSD validation failed: {schema.error_log}",
-        )
-
+        xsd = etree.XMLSchema(xsd_doc)
+        
+        # Извлекаем содержимое Body (без SOAP-обёртки)
+        ns = {"soap": "http://schemas.xmlsoap.org/soap/envelope/"}
+        body_elem = xml_doc.find("soap:Body", ns)
+        self.assertIsNotNone(body_elem, "SOAP Body не найден")
+        
+        # Валидируем содержимое Body против XSD
+        is_valid = xsd.validate(body_elem[0])
+        self.assertTrue(is_valid, f"XSD validation failed: {xsd.error_log}")
 
 if __name__ == "__main__":
     unittest.main()

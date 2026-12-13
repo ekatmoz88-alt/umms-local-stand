@@ -1,19 +1,41 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="http://ws.np.integration.umms.fms.gov.ru/"
+           xmlns:tns="http://ws.np.integration.umms.fms.gov.ru/"
+           xmlns:u="http://umms.fms.gov.ru/integration/np"
+           elementFormDefault="qualified">
+
   <xs:element name="searchPersonFileResponse">
     <xs:complexType>
       <xs:sequence>
-        <xs:element name="Person" minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="return">
           <xs:complexType>
             <xs:sequence>
-              <xs:element name="PersonID" type="xs:string"/>
-              <xs:element name="LastName" type="xs:string"/>
-              <xs:element name="FirstName" type="xs:string"/>
-              <xs:element name="BirthDate" type="xs:date"/>
+              <xs:element name="out">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="countItems" type="xs:integer"/>
+                    <xs:element name="personFile" minOccurs="0" maxOccurs="unbounded">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="personId" type="xs:string"/>
+                          <xs:element name="fio" type="xs:string"/>
+                          <xs:element name="birthDate" type="xs:string"/>
+                          <xs:element name="birthPlace" type="xs:string"/>
+                          <xs:element name="documentSeriesNumber" type="xs:string"/>
+                          <xs:element name="documentIssueDate" type="xs:string"/>
+                          <xs:element name="isHidden" type="xs:boolean"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
             </xs:sequence>
           </xs:complexType>
         </xs:element>
       </xs:sequence>
     </xs:complexType>
   </xs:element>
+
 </xs:schema>
