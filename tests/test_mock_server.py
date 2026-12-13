@@ -138,6 +138,44 @@ class TestMockServer(unittest.TestCase):
         self.assertEqual(int(count_elem.text), len(person_files))
 
         self.assertEqual(status, 200)
+    def test_process_s2_business_error(self):
+        """processS2: причина замены без newPersonData → SOAP Fault (HTTP 500)."""
+        request = (
+            '<?xml version="1.0"?>'
+            '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">'
+            '<soap:Body>'
+            '<processS2 xmlns="http://ws.np.integration.umms.fms.gov.ru/" '
+            'xmlns:u="http://umms.fms.gov.ru/integration/np">'
+            '<arg0><u:reason>замена документа</u:reason></arg0>'
+            '</processS2>'
+            '</soap:Body></soap:Envelope>'
+        ).encode("utf-8")
+
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/mock",
+            data=request,
+            headers={"Content-Type": "text/xml; charset=utf-8"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                status, body = r.status, r.read()
+        except urllib.error.HTTPError as e:
+            status, body = e.code, e.read()
+
+        self.assertEqual(status, 500, f"expected HTTP 500, got {status}")
+        root = ET.fromstring(body)
+        fault = root.find(
+            "{http://schemas.xmlsoap.org/soap/envelope/}Body/"
+            "{http://schemas.xmlsoap.org/soap/envelope/}Fault"
+        )
+        self.assertIsNotNone(fault, "SOAP Fault not found in response")
+        faultstring = fault.findtext(
+            "{http://schemas.xmlsoap.org/soap/envelope/}faultstring"
+        )
+        self.assertIsNotNone(faultstring)
+        self.assertIn("Причина замены документа", faultstring)
+        self.assertIn("новые данные не изменены", faultstring)
 
 
 if __name__ == "__main__":
