@@ -1,233 +1,254 @@
-#!/usr/bin/env python3
-"""
-UMMS Local SOAP 1.1 Mock Server
-Для локального тестирования SOAP-клиентов.
-Запуск: python3 mock_server.py
-"""
+import datetime
 import logging
-import sys
-import uuid
-from http.server import BaseHTTPRequestHandler, HTTPServer
-from xml.etree import ElementTree as ET
-from xml.sax.saxutils import escape
-
-HOST, PORT, PATH = "127.0.0.1", 8099, "/mock"
-SOAP_ENV_NS = "http://schemas.xmlsoap.org/soap/envelope/"
-NP_NS = "http://ws.np.integration.umms.fms.gov.ru/"
-UMMS_NP_NS = "http://umms.fms.gov.ru/integration/np"
-CORE_NS = "http://umms.fms.gov.ru/core"
-
-# Синтетические записи для локальных тестов. Не использовать реальные ПДн.
-MOCK_PERSONS = [
-    {
-        "person_id": str(uuid.uuid4()), "fio": "Иванов Иван Иванович",
-        "birth_date": "1990-01-01", "birth_place": "г. Тестовый",
-        "doc_series": "1111", "doc_num": "222222",
-        "doc_date": "2020-01-01", "doc_issuer": "000-000"
-    },
-    {
-        "person_id": str(uuid.uuid4()), "fio": "Петров Петр Петрович",
-        "birth_date": "1985-05-05", "birth_place": "г. Примерный",
-        "doc_series": "3333", "doc_num": "444444",
-        "doc_date": "2015-05-05", "doc_issuer": "111-111"
-    },
-    {
-        # Полностью синтетическая запись для демонстрации обновлённого документа.
-        # Не содержит ФИО и реквизитов из реальных скриншотов.
-        "person_id": "demo-person-003", "fio": "Синтетический Павел Андреевич",
-        "birth_date": "1991-04-12", "birth_place": "г. Учебный",
-        "doc_series": "8888", "doc_num": "654321",
-        "doc_date": "2021-06-15", "doc_issuer": "000-000"
-    }
-]
+import sqlite3
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from lxml import etree
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-log = logging.getLogger("umms-mock")
+
+DB_PATH = Path("mock_audit.db")
+
+NS = {
+    "soap": "http://xmlsoap.org",
+    "ws": "http://fms.gov.ru",
+    "np": "http://fms.gov.ru",
+    "core": "http://fms.gov.ru",
+}
+
+ALLOWED_ROLLBACK_S3_FIELDS = [
+    "previousPdd",
+    "newPdd",
+    "issueNewPddCaseInfo",
+    "invalidateBasePddCaseInfo",
+    "nextCase",
+]
 
 
-def build_envelope(op: str, inner_xml: str) -> bytes:
-    xml = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        f'<soapenv:Envelope xmlns:soapenv="{SOAP_ENV_NS}">'
-        f'<soapenv:Body>{inner_xml}</soapenv:Body>'
-        '</soapenv:Envelope>'
+def init_db() -> None:
+    """Создаёт таблицы User, UserRole и UserAction по схеме локальной БД станции."""
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS [UserRole] (
+                [Code] text primary key,
+                [Name] text
+            );
+            CREATE TABLE IF NOT EXISTS [User] (
+                [Login] text primary key,
+                [Password] text not null,
+                [RoleCode] text not null,
+                foreign key ([RoleCode]) references [UserRole] ([Code])
+            );
+            CREATE TABLE IF NOT EXISTS [UserAction] (
+                [Id] integer primary key autoincrement,
+                [Login] text not null,
+                [Timestamp] datetime not null,
+                [Action] text not null,
+                [Description] text null,
+                [TaskNumber] text null,
+                [TaskDate] datetime null,
+                [DocSeries] text null,
+                [DocNumber] text null,
+                [DocFirstName] text null,
+                [DocLastName] text null,
+                [DocMiddleName] text null,
+                [PrintXml] text null,
+                [CustomData] text null
+            );
+            INSERT OR IGNORE INTO [UserRole] ([Code], [Name]) VALUES ('Administrator', 'Administrator');
+            INSERT OR IGNORE INTO [User] ([Login], [Password], [RoleCode]) VALUES ('admin', 'admin', 'Administrator');
+            """
+        )
+
+
+def log_user_action(
+    action: str,
+    description: str,
+    raw_xml: str,
+    task_number: str | None = None,
+    task_date: str | None = None,
+    doc_series: str | None = None,
+    doc_number: str | None = None,
+    first_name: str | None = None,
+    last_name: str | None = None,
+    middle_name: str | None = None,
+    custom_data: str | None = None,
+) -> None:
+    """Записывает событие вызова SOAP-метода в таблицу UserAction."""
+    now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            """
+            INSERT INTO [UserAction] (
+                [Login], [Timestamp], [Action], [Description],
+                [TaskNumber], [TaskDate], [DocSeries], [DocNumber],
+                [DocFirstName], [DocLastName], [DocMiddleName],
+                [PrintXml], [CustomData]
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "admin",
+                now,
+                action,
+                description,
+                task_number,
+                task_date,
+                doc_series,
+                doc_number,
+                first_name,
+                last_name,
+                middle_name,
+                raw_xml,
+                custom_data,
+            ),
+        )
+
+
+def _first_text(node: etree._Element, xpath_expr: str) -> str | None:
+    res = node.xpath(xpath_expr, namespaces=NS)
+    return res[0].strip() if res and res[0] else None
+
+
+def extract_and_log_rollback_s3(op_node: etree._Element, raw_xml: str) -> None:
+    """Валидирует rollbackS3 и сохраняет реквизиты newPdd / previousPdd в UserAction."""
+    arg0_nodes = op_node.xpath("./arg0")
+    if len(arg0_nodes) != 1:
+        raise ValueError("Ожидается ровно один unqualified-элемент <arg0>")
+
+    in_nodes = arg0_nodes[0].xpath("./in")
+    if len(in_nodes) != 1:
+        raise ValueError("Ожидается ровно один unqualified-элемент <in> внутри <arg0>")
+
+    in_node = in_nodes[0]
+    actual_tags = [etree.QName(child).localname for child in in_node]
+
+    unknown = [t for t in actual_tags if t not in ALLOWED_ROLLBACK_S3_FIELDS]
+    if unknown:
+        raise ValueError(f"Недопустимые элементы в RollbackS3RequestType: {unknown}")
+
+    indices = [ALLOWED_ROLLBACK_S3_FIELDS.index(t) for t in actual_tags]
+    if indices != sorted(indices) or len(indices) != len(set(indices)):
+        raise ValueError(f"Нарушен порядок или дублируются элементы в <in>: {actual_tags}")
+
+    # Извлекаем реквизиты из newPdd (приоритетно) или previousPdd для аудита
+    target_pdd = in_node.xpath("./np:newPdd", namespaces=NS) or in_node.xpath("./np:previousPdd", namespaces=NS)
+    doc_series = doc_number = first_name = last_name = middle_name = None
+    if target_pdd:
+        pdd = target_pdd[0]
+        doc_series = _first_text(pdd, "./core:document/core:series/text()")
+        doc_number = _first_text(pdd, "./core:document/core:number/text()")
+        first_name = _first_text(pdd, "./core:person/core:firstName/text()")
+        last_name = _first_text(pdd, "./core:person/core:lastName/text()")
+        middle_name = _first_text(pdd, "./core:person/core:middleName/text()")
+
+    task_number = _first_text(in_node, "./np:issueNewPddCaseInfo/core:number/text()")
+    task_date = _first_text(in_node, "./np:issueNewPddCaseInfo/core:date/text()")
+
+    log_user_action(
+        action="Отмена сценария S3 (rollbackS3)",
+        description="Сценарий S3 успешно откачен на мок-стенде",
+        raw_xml=raw_xml,
+        task_number=task_number,
+        task_date=task_date,
+        doc_series=doc_series,
+        doc_number=doc_number,
+        first_name=first_name,
+        last_name=last_name,
+        middle_name=middle_name,
+        custom_data=f"fields={','.join(actual_tags)}",
     )
+
+
+def build_soap_envelope(body_inner_xml: str) -> bytes:
+    xml = f"""<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="{NS['soap']}">
+  <soap:Body>
+    {body_inner_xml}
+  </soap:Body>
+</soap:Envelope>"""
     return xml.encode("utf-8")
 
 
-def parse_request(body: bytes) -> tuple[str | None, str | None]:
-    try:
-        root = ET.fromstring(body)
-        body_el = root.find(f"{{{SOAP_ENV_NS}}}Body")
-        if body_el is None or len(body_el) == 0:
-            return None, "Empty Body"
-        op_el = body_el[0]
-        tag = op_el.tag
-        if tag.startswith("{"):
-            _, local = tag[1:].split("}", 1)
-        else:
-            local = tag
-        return local, None
-    except ET.ParseError as e:
-        return None, f"XML error: {e}"
-
-
-
-def _has_replacement_reason_without_new_persondata(body: bytes) -> bool:
-    """Проверяет причину замены без новых персональных данных."""
-    try:
-        root = ET.fromstring(body)
-    except ET.ParseError:
-        return False
-
-    reason = None
-    has_new_persondata = False
-
-    for element in root.iter():
-        name = element.tag.rsplit("}", 1)[-1]
-
-        if name == "reason":
-            reason = (element.text or "").strip()
-        elif name == "newPersonData":
-            has_new_persondata = True
-
-    return (
-        bool(reason)
-        and "замен" in reason.casefold()
-        and not has_new_persondata
+def build_soap_fault(fault_code: str, fault_string: str) -> bytes:
+    return build_soap_envelope(
+        f"""<soap:Fault>
+      <faultcode>{fault_code}</faultcode>
+      <faultstring>{fault_string}</faultstring>
+    </soap:Fault>"""
     )
 
 
-class Handler(BaseHTTPRequestHandler):
-    def do_POST(self):
-        if self.path != PATH:
-            self.send_error(404)
-            return
-
-        length = int(self.headers.get("Content-Length", 0))
-        body = self.rfile.read(length)
-        op, err = parse_request(body)
-
-        if err:
-            self._send_error(400, err)
-            return
-
-        log.info("SOAP Вызов: %s", op)
-        response_xml = ""
-
-        if op == "searchPersonFile":
-            items = ""
-            for p in MOCK_PERSONS:
-                # Экранируем текстовые значения перед вставкой в XML.
-                safe_id = escape(p["person_id"])
-                safe_fio = escape(p["fio"])
-                safe_birth = escape(p["birth_date"])
-                safe_place = escape(p["birth_place"])
-                safe_series = escape(p["doc_series"])
-                safe_num = escape(p["doc_num"])
-                safe_date = escape(p["doc_date"])
-                items += f"""
-                <u:personFile>
-                    <u:personId>{safe_id}</u:personId>
-                    <u:fio>{safe_fio}</u:fio>
-                    <u:birthDate>{safe_birth}</u:birthDate>
-                    <u:birthPlace>{safe_place}</u:birthPlace>
-                    <u:documentSeriesNumber>{safe_series} {safe_num}</u:documentSeriesNumber>
-                    <u:documentIssueDate>{safe_date}</u:documentIssueDate>
-                    <u:isHidden>false</u:isHidden>
-                </u:personFile>
-                """
-            response_xml = f"""
-            <{op}Response xmlns="{NP_NS}" xmlns:u="{UMMS_NP_NS}">
-                <return><out>
-                    <u:countItems>{len(MOCK_PERSONS)}</u:countItems>
-                    {items}
-                </out></return>
-            </{op}Response>
-            """
-
-        elif op in ("getPersonDocuments", "getDocumentDetail"):
-            p = MOCK_PERSONS[0]
-            safe_id = escape(p["person_id"])
-            safe_last_name = escape(p["fio"].split()[0])
-            safe_series = escape(p["doc_series"])
-            safe_num = escape(p["doc_num"])
-            safe_date = escape(p["doc_date"])
-            safe_issuer = escape(p["doc_issuer"])
-            response_xml = f"""
-            <{op}Response xmlns="{NP_NS}" xmlns:u="{UMMS_NP_NS}" xmlns:c="{CORE_NS}">
-                <return><out>
-                    <u:personId>{safe_id}</u:personId>
-                    <u:itemCount>1</u:itemCount>
-                    <u:lstPersonDocument>
-                        <c:person><c:personId>{safe_id}</c:personId><c:lastName>{safe_last_name}</c:lastName></c:person>
-                        <c:document>
-                            <c:series>{safe_series}</c:series>
-                            <c:number>{safe_num}</c:number>
-                            <c:issued>{safe_date}</c:issued>
-                            <c:authority>{safe_issuer}</c:authority>
-                        </c:document>
-                    </u:lstPersonDocument>
-                </out></return>
-            </{op}Response>
-            """
-
-        elif op in ("issueNewDocument", "processS2", "processS3", "processS4"):
-            # Бизнес-ошибка processS2: причина замены документа без newPersonData
-            if op == "processS2" and _has_replacement_reason_without_new_persondata(body):
-                self._send_error(
-                    500,
-                    "Причина замены документа, предусматривает изменение УД. "
-                    "Но новые данные не изменены или не указанны.",
-                )
-                return
-
-            response_xml = f"""
-            <{op}Response xmlns="{NP_NS}" xmlns:u="{UMMS_NP_NS}" xmlns:c="{CORE_NS}">
-                <return><out>
-                    <u:newPdd>
-                        <c:person><c:personId>00000000-0000-0000-0000-000000000000</c:personId></c:person>
-                        <c:document><c:series>0000</c:series><c:number>000000</c:number></c:document>
-                    </u:newPdd>
-                </out></return>
-            </{op}Response>
-            """
-
-        elif op in ("rollbackIssueNewDocument", "rollbackS2", "rollbackS3", "rollbackS4", "authorize"):
-            response_xml = f'<{op}Response xmlns="{NP_NS}"/>'
-
-        else:
-            self._send_error(400, f"Unknown operation {op}")
-            return
-
-        self._send(200, build_envelope(op, response_xml), "text/xml; charset=utf-8")
-
-    def do_GET(self):
-        if self.path == "/health":
-            self._send(200, b'{"status":"ok"}', "application/json")
-        else:
-            self.send_error(404)
-
-    def _send(self, status: int, body: bytes, ctype: str):
-        self.send_response(status)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
+class UmmsSoapHandler(BaseHTTPRequestHandler):
+    def _send_xml(self, status_code: int, payload: bytes) -> None:
+        self.send_response(status_code)
+        self.send_header("Content-Type", "text/xml; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(payload)
 
-    def _send_error(self, status: int, msg: str):
-        fault = f'<soapenv:Fault><faultstring>{escape(msg)}</faultstring></soapenv:Fault>'
-        self._send(status, build_envelope("Fault", fault), "text/xml; charset=utf-8")
+    def do_GET(self) -> None:
+        if self.path.endswith("?wsdl"):
+            wsdl = f"""<?xml version="1.0" encoding="utf-8"?>
+<definitions xmlns="http://xmlsoap.org"
+             xmlns:soap="http://xmlsoap.org"
+             xmlns:tns="{NS['ws']}"
+             targetNamespace="{NS['ws']}"
+             name="UmmsNpImplService">
+  <service name="UmmsNpImplService">
+    <port name="UmmsNpImplPort" binding="tns:UmmsNpImplPortBinding">
+      <soap:address location="http://localhost:8080/UmmsNpImplService/UmmsNpImpl"/>
+    </port>
+  </service>
+</definitions>""".encode("utf-8")
+            self._send_xml(200, wsdl)
+            return
+        self._send_xml(404, b"Not Found")
 
+    def do_POST(self) -> None:
+        content_length = int(self.headers.get("Content-Length", 0))
+        raw_body = self.rfile.read(content_length)
+        raw_text = raw_body.decode("utf-8", errors="replace")
+        soap_action = self.headers.get("SOAPAction", "")
+        logging.info("POST %s | SOAPAction=%s | Bytes=%d", self.path, soap_action, len(raw_body))
 
-def main():
-    server = HTTPServer((HOST, PORT), Handler)
-    log.info("Mock UMMS запущен на http://%s:%s%s", HOST, PORT, PATH)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        log.info("Остановка сервера...")
+        try:
+            root = etree.fromstring(raw_body)
+            body_nodes = root.xpath("/soap:Envelope/soap:Body/*", namespaces=NS)
+            if not body_nodes:
+                raise ValueError("Пустой <soap:Body>")
 
+            op_node = body_nodes[0]
+            op_qname = etree.QName(op_node)
+            if op_qname.namespace != NS["ws"]:
+                raise ValueError(f"Неверное пространство имён операции: {op_qname.namespace}")
 
-if __name__ == "__main__":
-    main()
+            op_name = op_qname.localname
+
+            if op_name == "rollbackS3":
+                extract_and_log_rollback_s3(op_node, raw_text)
+                resp = build_soap_envelope(f'<ns2:rollbackS3Response xmlns:ns2="{NS["ws"]}"/>')
+                self._send_xml(200, resp)
+
+            elif op_name == "processS3":
+                log_user_action(action="Выполнение сценария S3 (processS3)", description="Запрос processS3", raw_xml=raw_text)
+                resp = build_soap_envelope(
+                    f"""<ns2:processS3Response xmlns:ns2="{NS['ws']}">
+                      <return>
+                        <newPdd xmlns="{NS['np']}">
+                          <person xmlns="{NS['core']}"><id>1001</id><personId>P-9001</personId></person>
+                          <document xmlns="{NS['core']}"><id>2002</id><series>4015</series><number>654321</number></document>
+                        </newPdd>
+                      </return>
+                    </ns2:processS3Response>"""
+                )
+                self._send_xml(200, resp)
+
+            elif op_name == "searchPersonFile":
+                log_user_action(action="Поиск досье (searchPersonFile)", description="Запрос searchPersonFile", raw_xml=raw_text)
+                resp = build_soap_envelope(
+                    f"""<ns2:searchPersonFileResponse xmlns:ns2="{NS['ws']}">
+                      <return>
+                        <countItems xmlns="{NS['np']}">1</countItems>
+                        <personFile xmlns="{NS['np']}">
+                          <personId>P-9001</personId>
