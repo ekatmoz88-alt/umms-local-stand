@@ -11,9 +11,10 @@
 - **Reverse Engineering:** декомпиляция C#-клиента (`UmmsNp.cs`, `ILSpy`) и анализ Java-байткода (`WSDLGenerator`, `javap`) → восстановлен контракт.
 - **Mock-сервер** (`mock_server.py`): SOAP 1.1, 12 обработчиков, XML-экранирование, синтетические данные.
 - **Тесты:** 3 автотеста (Unit: escaping + синтетика; Contract: структура `searchPersonFile` + XSD).
-- **Документация:** [API.md](docs/API.md), [security-audit.md](docs/security-audit.md), [requirements-traceability.md](docs/requirements-traceability.md).
+- **Документация:** [API.md](docs/API.md), [выборка SOAP-контракта](docs/proxy-contract-extract.md), [модель данных и хранение SQLite](docs/data-model-and-storage.md), [security-audit.md](docs/security-audit.md), [requirements-traceability.md](docs/requirements-traceability.md).
 
 ## 🚀 Быстрый старт
 ```bash
 python3 mock_server.py            # http://127.0.0.1:8099/mock
 python3 -m unittest discover -s tests -v
+```
