@@ -11,13 +11,13 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 import mock_server
 
 
-SOAP_NS = "http://xmlsoap.org"
+SOAP_NS = "http://schemas.xmlsoap.org/soap/envelope/"
 WS_NS = "http://fms.gov.ru"
 NP_NS = "http://fms.gov.ru"
 CORE_NS = "http://fms.gov.ru"
 
 ROLLBACK_S3_REQUEST_XML = """<?xml version="1.0" encoding="utf-8"?>
-<soap:Envelope xmlns:soap="http://xmlsoap.org"
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
                xmlns:xsi="http://w3.org"
                xmlns:xsd="http://w3.org">
   <soap:Body>
@@ -152,7 +152,7 @@ class TestRollbackS3Contract(unittest.TestCase):
         """Нарушение порядка элементов в RollbackS3RequestType → HTTP 500 и SOAP Fault."""
         invalid_xml = (
             '<?xml version="1.0" encoding="utf-8"?>'
-            '<soap:Envelope xmlns:soap="http://xmlsoap.org">'
+            '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">'
             '<soap:Body>'
             '<rollbackS3 xmlns="http://fms.gov.ru">'
             '<arg0 xmlns=""><in>'

@@ -1,16 +1,27 @@
+#!/usr/bin/env python3
+"""Локальный SOAP mock для проверки выбранных структур запросов и ответов.
+
+Стенд не является реализацией сервера UMMS и не подтверждает совместимость
+с production endpoint. Слушает только loopback: 127.0.0.1.
+"""
 import datetime
 import logging
 import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
 from lxml import etree
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-
+HOST = "127.0.0.1"
+PORT = 8099
+PATH = "/mock"
 DB_PATH = Path("mock_audit.db")
 
+# SOAP 1.1 envelope namespace.
+# Namespace http://fms.gov.ru используется только тестовым mock-контрактом.
+# Его нельзя считать подтверждённым namespace исходного C# proxy.
 NS = {
-    "soap": "http://xmlsoap.org",
+    "soap": "http://schemas.xmlsoap.org/soap/envelope/",
     "ws": "http://fms.gov.ru",
     "np": "http://fms.gov.ru",
     "core": "http://fms.gov.ru",
@@ -24,22 +35,15 @@ ALLOWED_ROLLBACK_S3_FIELDS = [
     "nextCase",
 ]
 
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+log = logging.getLogger("umms-local-mock")
+
 
 def init_db() -> None:
-    """Создаёт таблицы User, UserRole и UserAction по схеме локальной БД станции."""
+    """Создаёт только таблицу аудита mock-запросов; авторизация здесь не реализована."""
     with sqlite3.connect(DB_PATH) as conn:
-        conn.executescript(
+        conn.execute(
             """
-            CREATE TABLE IF NOT EXISTS [UserRole] (
-                [Code] text primary key,
-                [Name] text
-            );
-            CREATE TABLE IF NOT EXISTS [User] (
-                [Login] text primary key,
-                [Password] text not null,
-                [RoleCode] text not null,
-                foreign key ([RoleCode]) references [UserRole] ([Code])
-            );
             CREATE TABLE IF NOT EXISTS [UserAction] (
                 [Id] integer primary key autoincrement,
                 [Login] text not null,
@@ -55,9 +59,7 @@ def init_db() -> None:
                 [DocMiddleName] text null,
                 [PrintXml] text null,
                 [CustomData] text null
-            );
-            INSERT OR IGNORE INTO [UserRole] ([Code], [Name]) VALUES ('Administrator', 'Administrator');
-            INSERT OR IGNORE INTO [User] ([Login], [Password], [RoleCode]) VALUES ('admin', 'admin', 'Administrator');
+            )
             """
         )
 
@@ -75,7 +77,7 @@ def log_user_action(
     middle_name: str | None = None,
     custom_data: str | None = None,
 ) -> None:
-    """Записывает событие вызова SOAP-метода в таблицу UserAction."""
+    """Записывает событие mock-сервера с синтетическим именем субъекта."""
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute(
@@ -88,7 +90,7 @@ def log_user_action(
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                "admin",
+                "mock-user",
                 now,
                 action,
                 description,
@@ -106,12 +108,12 @@ def log_user_action(
 
 
 def _first_text(node: etree._Element, xpath_expr: str) -> str | None:
-    res = node.xpath(xpath_expr, namespaces=NS)
-    return res[0].strip() if res and res[0] else None
+    values = node.xpath(xpath_expr, namespaces=NS)
+    return values[0].strip() if values and values[0] else None
 
 
 def extract_and_log_rollback_s3(op_node: etree._Element, raw_xml: str) -> None:
-    """Валидирует rollbackS3 и сохраняет реквизиты newPdd / previousPdd в UserAction."""
+    """Проверяет порядок полей тестового rollbackS3 payload и пишет аудит."""
     arg0_nodes = op_node.xpath("./arg0")
     if len(arg0_nodes) != 1:
         raise ValueError("Ожидается ровно один unqualified-элемент <arg0>")
@@ -121,21 +123,27 @@ def extract_and_log_rollback_s3(op_node: etree._Element, raw_xml: str) -> None:
         raise ValueError("Ожидается ровно один unqualified-элемент <in> внутри <arg0>")
 
     in_node = in_nodes[0]
-    actual_tags = [etree.QName(child).localname for child in in_node]
+    children = list(in_node)
+    actual_tags = [etree.QName(child).localname for child in children]
 
-    unknown = [t for t in actual_tags if t not in ALLOWED_ROLLBACK_S3_FIELDS]
+    if any(etree.QName(child).namespace != NS["np"] for child in children):
+        raise ValueError("Поля rollbackS3 должны использовать namespace mock-контракта")
+
+    unknown = [name for name in actual_tags if name not in ALLOWED_ROLLBACK_S3_FIELDS]
     if unknown:
         raise ValueError(f"Недопустимые элементы в RollbackS3RequestType: {unknown}")
 
-    indices = [ALLOWED_ROLLBACK_S3_FIELDS.index(t) for t in actual_tags]
+    indices = [ALLOWED_ROLLBACK_S3_FIELDS.index(name) for name in actual_tags]
     if indices != sorted(indices) or len(indices) != len(set(indices)):
         raise ValueError(f"Нарушен порядок или дублируются элементы в <in>: {actual_tags}")
 
-    # Извлекаем реквизиты из newPdd (приоритетно) или previousPdd для аудита
-    target_pdd = in_node.xpath("./np:newPdd", namespaces=NS) or in_node.xpath("./np:previousPdd", namespaces=NS)
+    target_nodes = in_node.xpath("./np:newPdd", namespaces=NS)
+    if not target_nodes:
+        target_nodes = in_node.xpath("./np:previousPdd", namespaces=NS)
+
     doc_series = doc_number = first_name = last_name = middle_name = None
-    if target_pdd:
-        pdd = target_pdd[0]
+    if target_nodes:
+        pdd = target_nodes[0]
         doc_series = _first_text(pdd, "./core:document/core:series/text()")
         doc_number = _first_text(pdd, "./core:document/core:number/text()")
         first_name = _first_text(pdd, "./core:person/core:firstName/text()")
@@ -147,7 +155,7 @@ def extract_and_log_rollback_s3(op_node: etree._Element, raw_xml: str) -> None:
 
     log_user_action(
         action="Отмена сценария S3 (rollbackS3)",
-        description="Сценарий S3 успешно откачен на мок-стенде",
+        description="Тестовый запрос rollbackS3 принят локальным mock",
         raw_xml=raw_xml,
         task_number=task_number,
         task_date=task_date,
@@ -172,14 +180,37 @@ def build_soap_envelope(body_inner_xml: str) -> bytes:
 
 def build_soap_fault(fault_code: str, fault_string: str) -> bytes:
     return build_soap_envelope(
-        f"""<soap:Fault>
+        f"""<soap:Fault xmlns:soap="{NS['soap']}">
       <faultcode>{fault_code}</faultcode>
       <faultstring>{fault_string}</faultstring>
     </soap:Fault>"""
     )
 
 
+def build_search_person_file_response() -> bytes:
+    """Возвращает синтетический ответ по локальной XSD mock-стенда."""
+    response = f"""<ns2:searchPersonFileResponse xmlns:ns2="{NS['ws']}">
+      <return>
+        <out>
+          <countItems xmlns="{NS['np']}">1</countItems>
+          <personFile xmlns="{NS['np']}">
+            <personId>MOCK-PERSON-001</personId>
+            <fio>ТЕСТОВЫЙ ПРИМЕР</fio>
+            <birthDate>1990-01-01</birthDate>
+            <birthPlace>ТЕСТОВЫЙ ГОРОД</birthPlace>
+            <documentSeriesNumber>0000 000000</documentSeriesNumber>
+            <documentIssueDate>2020-01-01</documentIssueDate>
+            <isHidden>false</isHidden>
+          </personFile>
+        </out>
+      </return>
+    </ns2:searchPersonFileResponse>"""
+    return build_soap_envelope(response)
+
+
 class UmmsSoapHandler(BaseHTTPRequestHandler):
+    server_version = "UMMSLocalMock/1.1"
+
     def _send_xml(self, status_code: int, payload: bytes) -> None:
         self.send_response(status_code)
         self.send_header("Content-Type", "text/xml; charset=utf-8")
@@ -188,67 +219,103 @@ class UmmsSoapHandler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def do_GET(self) -> None:
-        if self.path.endswith("?wsdl"):
-            wsdl = f"""<?xml version="1.0" encoding="utf-8"?>
-<definitions xmlns="http://xmlsoap.org"
-             xmlns:soap="http://xmlsoap.org"
-             xmlns:tns="{NS['ws']}"
-             targetNamespace="{NS['ws']}"
-             name="UmmsNpImplService">
-  <service name="UmmsNpImplService">
-    <port name="UmmsNpImplPort" binding="tns:UmmsNpImplPortBinding">
-      <soap:address location="http://localhost:8080/UmmsNpImplService/UmmsNpImpl"/>
-    </port>
-  </service>
-</definitions>""".encode("utf-8")
-            self._send_xml(200, wsdl)
+        if self.path == "/health":
+            self._send_xml(200, b"<health>ok</health>")
             return
-        self._send_xml(404, b"Not Found")
+        self.send_error(404, "Not Found")
 
     def do_POST(self) -> None:
-        content_length = int(self.headers.get("Content-Length", 0))
-        raw_body = self.rfile.read(content_length)
-        raw_text = raw_body.decode("utf-8", errors="replace")
-        soap_action = self.headers.get("SOAPAction", "")
-        logging.info("POST %s | SOAPAction=%s | Bytes=%d", self.path, soap_action, len(raw_body))
+        if self.path != PATH:
+            self.send_error(404, "Not Found")
+            return
 
         try:
+            content_length = int(self.headers.get("Content-Length", "0"))
+            if content_length <= 0 or content_length > 2_000_000:
+                raise ValueError("Недопустимый Content-Length")
+
+            raw_body = self.rfile.read(content_length)
+            raw_text = raw_body.decode("utf-8", errors="replace")
             root = etree.fromstring(raw_body)
+
             body_nodes = root.xpath("/soap:Envelope/soap:Body/*", namespaces=NS)
-            if not body_nodes:
-                raise ValueError("Пустой <soap:Body>")
+            if len(body_nodes) != 1:
+                raise ValueError("Ожидается ровно одна SOAP-операция в Body")
 
             op_node = body_nodes[0]
             op_qname = etree.QName(op_node)
             if op_qname.namespace != NS["ws"]:
-                raise ValueError(f"Неверное пространство имён операции: {op_qname.namespace}")
+                raise ValueError(f"Неверное пространство имён mock-операции: {op_qname.namespace}")
 
             op_name = op_qname.localname
+            logging.info("SOAP mock operation: %s", op_name)
 
             if op_name == "rollbackS3":
                 extract_and_log_rollback_s3(op_node, raw_text)
-                resp = build_soap_envelope(f'<ns2:rollbackS3Response xmlns:ns2="{NS["ws"]}"/>')
-                self._send_xml(200, resp)
+                response = build_soap_envelope(
+                    f'<ns2:rollbackS3Response xmlns:ns2="{NS["ws"]}"/>'
+                )
+                self._send_xml(200, response)
+                return
 
-            elif op_name == "processS3":
-                log_user_action(action="Выполнение сценария S3 (processS3)", description="Запрос processS3", raw_xml=raw_text)
-                resp = build_soap_envelope(
+            if op_name == "processS3":
+                log_user_action(
+                    action="Выполнение сценария S3 (processS3)",
+                    description="Тестовый запрос processS3",
+                    raw_xml=raw_text,
+                )
+                response = build_soap_envelope(
                     f"""<ns2:processS3Response xmlns:ns2="{NS['ws']}">
                       <return>
                         <newPdd xmlns="{NS['np']}">
-                          <person xmlns="{NS['core']}"><id>1001</id><personId>P-9001</personId></person>
-                          <document xmlns="{NS['core']}"><id>2002</id><series>4015</series><number>654321</number></document>
+                          <person xmlns="{NS['core']}">
+                            <id>1001</id><personId>MOCK-PERSON-001</personId>
+                          </person>
+                          <document xmlns="{NS['core']}">
+                            <id>2002</id><series>0000</series><number>000000</number>
+                          </document>
                         </newPdd>
                       </return>
                     </ns2:processS3Response>"""
                 )
-                self._send_xml(200, resp)
+                self._send_xml(200, response)
+                return
 
-            elif op_name == "searchPersonFile":
-                log_user_action(action="Поиск досье (searchPersonFile)", description="Запрос searchPersonFile", raw_xml=raw_text)
-                resp = build_soap_envelope(
-                    f"""<ns2:searchPersonFileResponse xmlns:ns2="{NS['ws']}">
-                      <return>
-                        <countItems xmlns="{NS['np']}">1</countItems>
-                        <personFile xmlns="{NS['np']}">
-                          <personId>P-9001</personId>
+            if op_name == "searchPersonFile":
+                log_user_action(
+                    action="Поиск досье (searchPersonFile)",
+                    description="Тестовый запрос searchPersonFile",
+                    raw_xml=raw_text,
+                )
+                self._send_xml(200, build_search_person_file_response())
+                return
+
+            raise ValueError(f"Операция не реализована в mock: {op_name}")
+
+        except (etree.XMLSyntaxError, ValueError, OSError) as exc:
+            fault = build_soap_fault("soap:Server", str(exc))
+            self._send_xml(500, fault)
+
+    def log_message(self, fmt: str, *args: object) -> None:
+        logging.info("%s - %s", self.address_string(), fmt % args)
+
+
+# Alias retained for existing tests and callers.
+Handler = UmmsSoapHandler
+
+
+def main() -> None:
+    init_db()
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    log.info("UMMS local mock listening on http://%s:%s%s", HOST, PORT, PATH)
+    log.info("Loopback only; this mock is not a production UMMS endpoint.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        log.info("Stopping mock server")
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

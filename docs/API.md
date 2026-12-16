@@ -1,4 +1,4 @@
-# API Reference: UMMS (Legacy System Mock)
+# API Reference: UMMS — контракт клиентского SOAP proxy
 
 **Версия:** 1.0 (Восстановленный контракт)  
 **Протокол:** SOAP 1.1  
