@@ -78,6 +78,7 @@ def log_user_action(
     custom_data: str | None = None,
 ) -> None:
     """Записывает событие mock-сервера с синтетическим именем субъекта."""
+    init_db()
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute(
@@ -179,12 +180,12 @@ def build_soap_envelope(body_inner_xml: str) -> bytes:
 
 
 def build_soap_fault(fault_code: str, fault_string: str) -> bytes:
-    return build_soap_envelope(
-        f"""<soap:Fault xmlns:soap="{NS['soap']}">
-      <faultcode>{fault_code}</faultcode>
-      <faultstring>{fault_string}</faultstring>
-    </soap:Fault>"""
-    )
+    envelope = etree.Element(etree.QName(NS["soap"], "Envelope"), nsmap={"soap": NS["soap"]})
+    body = etree.SubElement(envelope, etree.QName(NS["soap"], "Body"))
+    fault = etree.SubElement(body, etree.QName(NS["soap"], "Fault"))
+    etree.SubElement(fault, "faultcode").text = fault_code
+    etree.SubElement(fault, "faultstring").text = fault_string
+    return etree.tostring(envelope, xml_declaration=True, encoding="utf-8")
 
 
 def build_search_person_file_response() -> bytes:
