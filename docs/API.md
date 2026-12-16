@@ -1,43 +1,56 @@
-# API Reference: UMMS — контракт клиентского SOAP proxy
+# UMMS — клиентский SOAP API Reference
 
-**Версия:** 1.0 (Восстановленный контракт)  
-**Протокол:** SOAP 1.1  
-**Стиль:** Document/Literal Wrapped  
-**Namespace (Сервис):** `http://ws.np.integration.umms.gov.ru/`  
-**Namespace (Бизнес-данные):** `http://umms.fms.gov.ru/integration/np`  
+**Источник:** выборка из generated C# proxy `UmmsNpImplService`, созданного `wsdl.exe 4.0.30319.17929`.  
+**Статус:** source-based extraction; это не описание серверной реализации и не подтверждение доступности production endpoint.
 
-> **Примечание:** Названия системы и организаций обезличены в соответствии с политикой конфиденциальности (NDA). Документ демонстрирует навыки анализа бинарных контрактов (Reverse Engineering), работы с SOAP и написания API-документации.
+## Общие параметры
 
-## 1. Общее описание
-Данный API используется клиентскими приложениями (WPF) для взаимодействия с центральным сервером Legacy System (UMMS). API предназначено для поиска лиц, оформления документов и ведения учета.
+| Параметр | Значение из proxy |
+|---|---|
+| Клиентский класс | `Umms.UmmsNpImplService` |
+| Базовый класс | `SoapHttpClientProtocol` |
+| Binding | `UmmsNpImplPortBinding` |
+| SOAP request/response namespace | `http://np.ws.umms.fms.gov.ru/` |
+| Бизнес-тип `umms-np` | `http://umms.fms.gov.ru/umms-np` |
+| Бизнес-тип `core` | `http://umms.fms.gov.ru/core` |
+| Стиль | SOAP 1.1, Document/Literal Wrapped |
+| Аргумент | Один объект `arg0`, кроме `getCountryDictionary` |
+| Элементы `in` / `out` | Unqualified |
 
-**Локальный тестовый стенд:** `http://127.0.0.1:8099/mock`  
-*(Имитирует сервер для локальной разработки и тестирования)*
+## Операции из C# proxy
 
----
+| № | Операция | Аргумент | Возвращаемый тип |
+|---:|---|---|---|
+| 1 | `getAddressDetail` | `getAddressDetailArg0` | `getAddressDetailResponseReturn` |
+| 2 | `getCountryDictionary` | Нет | `getCountryDictionaryResponseReturn` |
+| 3 | `getDocumentDetail` | `getDocumentDetailArg0` | `getDocumentDetailResponseReturn` |
+| 4 | `getPersonAddresses` | `getPersonAddressesArg0` | `getPersonAddressesResponseReturn` |
+| 5 | `getPersonCasesInfo` | `getPersonCasesInfoArg0` | `getPersonCasesInfoResponseReturn` |
+| 6 | `getPersonDocuments` | `getPersonDocumentsArg0` | `getPersonDocumentsResponseReturn` |
+| 7 | `issueNewDocument` | `issueNewDocumentArg0` | `issueNewDocumentResponseReturn` |
+| 8 | `rollbackIssueNewDocument` | `rollbackIssueNewDocumentArg0` | `rollbackIssueNewDocumentResponseReturn` |
+| 9 | `searchPersonFile` | `searchPersonFileArg0` | `searchPersonFileResponseReturn` |
 
-## 2. Ключевые операции
+## Структуры и точные имена
 
-### 2.1. Поиск досье (`searchPersonFile`)
-Ищет записи о гражданах по заданным критериям.
+Полный перечень полей DTO, связи типов, ограничения источника и правила чтения контракта находятся в [выборке proxy](proxy-contract-extract.md). Исторические имена типов и полей, включая `SearchResposeType` и `previusDocumentStampInfo`, сохраняются как имена исходного контракта.
 
-*   **Метод:** `POST`
-*   **Endpoint:** `/mock`
-*   **Аргумент:** `arg0` (тип: `searchPersonFileArg0`)
-*   **Возвращает:** `searchPersonFileResponseReturn` (обертка над `SearchResposeType`)
+## Граница с локальным mock
 
-#### Пример запроса:
-```xml
-<soap:Body>
-  <searchPersonFile xmlns="http://ws.np.integration.umms.fms.gov.ru/">
-    <arg0>
-      <in>
-        <PersonParams>
-          <fio>Иванов</fio>
-        </PersonParams>
-        <maxItems>100</maxItems>
-        <startPosition>0</startPosition>
-      </in>
-    </arg0>
-  </searchPersonFile>
-</soap:Body>
+Локальный mock в `mock_server.py` реализует только три тестовые операции: `searchPersonFile`, `processS3` и `rollbackS3`. Его namespace `http://fms.gov.ru` и XSD в `docs/schema/` являются частью локального тестового стенда. Они **не заменяют** namespace и XSD исходного C# proxy, перечисленные выше.
+
+Тесты подтверждают поведение mock при заданных XML-примерах. Они не доказывают совместимость с настоящим сервером UMMS, серверную бизнес-логику, транзакции или изменение данных.
+
+## Что подтверждает proxy
+
+- имена девяти публичных методов, их аргументы и типы возвращаемых значений;
+- SOAP Document/Literal Wrapped и пространства имён, указанные в proxy attributes;
+- структуру связанных DTO в пределах извлечённого графа типов.
+
+## Что proxy сам по себе не подтверждает
+
+- бизнес-правила и серверную реализацию;
+- обязательность полей, если она не задана типом/атрибутом;
+- фактический порядок вызовов в приложении;
+- актуальность WSDL на рабочем сервере;
+- совместимость локального mock с production endpoint.

@@ -1,33 +1,36 @@
-# Протокол локального тестирования UMMS SOAP
+# Протокол проверки локального UMMS mock
 
-- Дата и время:
-- ОС:
-- Версия .NET Framework:
-- Версия Python:
-- Версия/хеш UmmsNp.cs:
-- Версия/хеш StandTest.cs:
-- Адрес назначения: http://127.0.0.1:8099/mock
-- Тип сервера: локальная заглушка, не сервер UMMS
+## Автоматический прогон
 
-## Результаты
+**Команда:**
 
-| Операция | Запрос отправлен | Ответ получен | Результат | Примечание |
-|---|---:|---:|---|---|
-| getAddressDetail | | | NOT RUN | |
-| getCountryDictionary | | | NOT RUN | |
-| getDocumentDetail | | | NOT RUN | |
-| getPersonAddresses | | | NOT RUN | |
-| getPersonCasesInfo | | | NOT RUN | |
-| getPersonDocuments | | | NOT RUN | |
-| issueNewDocument | | | NOT RUN | |
-| rollbackIssueNewDocument | | | NOT RUN | |
-| searchPersonFile | | | NOT RUN | |
+```bash
+python3 -m unittest discover -s tests -p "test_*.py" -v
+```
 
-## Итог
+**Проверенный CI commit:** `727c5b4c7a24a341ebbc7f48113eb678737adb1b`  
+**Среда CI:** Ubuntu, Python 3.11.18, зависимости из `requirements.txt`.
 
-- Успешно:
-- Ошибки:
-- Ограничения:
-- Подтверждённый вывод:
+**Результат:** CI job `test` завершился успешно. Проверяются четыре теста:
 
-Не переносить сюда результаты другого запуска без проверки SHA-256 исходников.
+| Тест | Проверяемое поведение |
+|---|---|
+| `test_rollback_s3_request_xml_order` | Вложенность и порядок полей тестового XML |
+| `test_rollback_s3_endpoint_returns_void_response` | HTTP 200 и пустой `rollbackS3Response` |
+| `test_rollback_s3_rejects_wrong_field_order` | HTTP 500 и SOAP Fault при неверном порядке |
+| `test_search_person_file_response_matches_mock_xsd` | Соответствие синтетического ответа локальной XSD mock |
+
+## Ручные проверки
+
+| Операция | Выполнено вручную | Результат | Примечание |
+|---|---:|---|---|
+| `searchPersonFile` | Не заявлено | — | Автоматически проверяется только локальная XSD mock |
+| `processS3` | Не заявлено | — | Отдельного автоматического теста нет |
+| `rollbackS3` | Не заявлено | — | Поведение покрыто автоматическими тестами |
+
+## Ограничения
+
+- Это тесты локальной заглушки, не настоящего сервера UMMS.
+- XSD в `docs/schema/` относится к локальному mock namespace.
+- Успешный CI не подтверждает бизнес-логику, транзакции, авторизацию или фактическое изменение данных.
+- Не переносить результаты одного CI commit на другие ревизии без повторного запуска.
