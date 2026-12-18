@@ -30,6 +30,66 @@ function Icon({ children }) {
   return <span className="icon" aria-hidden="true">{children}</span>;
 }
 
+const xmlPayloads = {
+  getAddressDetail: `
+      <arg0>
+        <in>ADDR-UID-0000-SYNTHETIC-01</in>
+      </arg0>`,
+  getCountryDictionary: "",
+  getDocumentDetail: `
+      <arg0>
+        <in>DOC-UID-0000-SYNTHETIC-01</in>
+      </arg0>`,
+  getPersonAddresses: `
+      <arg0>
+        <in>PERSON-UID-0000-SYNTHETIC-01</in>
+      </arg0>`,
+  getPersonCasesInfo: `
+      <arg0>
+        <in>PERSON-UID-0000-SYNTHETIC-01</in>
+      </arg0>`,
+  getPersonDocuments: `
+      <arg0>
+        <in>PERSON-UID-0000-SYNTHETIC-01</in>
+      </arg0>`,
+  issueNewDocument: `
+      <arg0>
+        <in>
+          <basePdd>
+            <documentId>DOC-BASE-0001</documentId>
+          </basePdd>
+          <newPersonData>
+            <fio>Синтетический Павел Андреевич</fio>
+          </newPersonData>
+        </in>
+      </arg0>`,
+  rollbackIssueNewDocument: `
+      <arg0>
+        <in>
+          <previousPdd>
+            <documentId>DOC-BASE-0001</documentId>
+          </previousPdd>
+          <newPdd>
+            <documentId>DOC-NEW-0002</documentId>
+          </newPdd>
+        </in>
+      </arg0>`,
+  searchPersonFile: `
+      <arg0>
+        <in>
+          <PersonParams>
+            <fio>Синтетический Павел Андреевич</fio>
+            <gender>M</gender>
+          </PersonParams>
+          <DocumentParams>
+            <seriesNumber>8888 654321</seriesNumber>
+          </DocumentParams>
+          <maxItems>10</maxItems>
+          <startPosition>0</startPosition>
+        </in>
+      </arg0>`
+};
+
 export default function App() {
   const [q, setQ] = useState("");
   const [selOp, setSelOp] = useState("searchPersonFile");
@@ -127,7 +187,7 @@ export default function App() {
         </div>
       </section>
 
-      <section className="section" id="sandbox"><div className="section-heading compact"><div><div className="eyebrow">02.5 — SOAP 1.1 BUILDER</div><h2>Конструктор тестового <em>XML-запроса</em></h2></div></div><div style={{display:"flex",flexWrap:"wrap",gap:"8px",marginBottom:"12px"}}>{operations.map(([, name]) => <button key={name} type="button" onClick={() => setSelOp(name)} style={{padding:"6px 12px",borderRadius:"8px",border:selOp===name?"1px solid #f59e0b":"1px solid #555",background:"transparent",color:"inherit",cursor:"pointer"}}>{name}</button>)}</div><div style={{display:"flex",justifyContent:"flex-end",marginBottom:"8px"}}><button type="button" onClick={e => { const xml = e.currentTarget.parentElement.nextSibling.textContent; navigator.clipboard.writeText(xml); setCopied(true); setTimeout(() => setCopied(false), 1800); }} style={{padding:"6px 12px",borderRadius:"8px",border:copied?"1px solid #10b981":"1px solid #666",background:"transparent",color:copied?"#10b981":"inherit",cursor:"pointer"}}>{copied ? "Скопировано ✓" : "Скопировать XML"}</button></div><pre style={{padding:"14px",border:"1px solid #555",borderRadius:"10px",overflowX:"auto"}}>{`<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:np="http://fms.gov.ru">\n  <soapenv:Body>\n    <np:${selOp}>${selOp === "getCountryDictionary" ? "" : "\n      <arg0><in>TEST-PAYLOAD</in></arg0>\n    "}</np:${selOp}>\n  </soapenv:Body>\n</soapenv:Envelope>`}</pre></section>
+      <section className="section" id="sandbox"><div className="section-heading compact"><div><div className="eyebrow">02.5 — SOAP 1.1 BUILDER</div><h2>Конструктор тестового <em>XML-запроса</em></h2></div></div><div style={{display:"flex",flexWrap:"wrap",gap:"8px",marginBottom:"12px"}}>{operations.map(([, name]) => <button key={name} type="button" onClick={() => setSelOp(name)} style={{padding:"6px 12px",borderRadius:"8px",border:selOp===name?"1px solid #f59e0b":"1px solid #555",background:"transparent",color:"inherit",cursor:"pointer"}}>{name}</button>)}</div><div style={{display:"flex",justifyContent:"flex-end",marginBottom:"8px"}}><button type="button" onClick={e => { const xml = e.currentTarget.parentElement.nextSibling.textContent; navigator.clipboard.writeText(xml); setCopied(true); setTimeout(() => setCopied(false), 1800); }} style={{padding:"6px 12px",borderRadius:"8px",border:copied?"1px solid #10b981":"1px solid #666",background:"transparent",color:copied?"#10b981":"inherit",cursor:"pointer"}}>{copied ? "Скопировано ✓" : "Скопировать XML"}</button></div><pre style={{padding:"14px",border:"1px solid #555",borderRadius:"10px",overflowX:"auto"}}>{`<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:np="http://fms.gov.ru">\n  <soapenv:Body>\n    <np:${selOp}>${xmlPayloads[selOp] ?? ""}${xmlPayloads[selOp] ? "\n    " : ""}</np:${selOp}>\n  </soapenv:Body>\n</soapenv:Envelope>`}</pre></section>
       <section className="section evidence-section" id="evidence">
         <div className="section-heading">
           <div><div className="eyebrow">03 — VALIDATION</div><h2>Проверки и<br /><em>границы доказательств</em></h2></div>
