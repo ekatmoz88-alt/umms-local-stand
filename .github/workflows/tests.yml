@@ -26,3 +26,14 @@ jobs:
 
       - name: Run unit and SOAP contract tests
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build web frontend
+        working-directory: web
+        run: |
+          npm install
+          npm run build
