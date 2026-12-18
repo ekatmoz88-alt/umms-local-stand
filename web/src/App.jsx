@@ -1,3 +1,4 @@
+import { useState } from "react";
 const contractUrl = "https://github.com/ekatmoz88-alt/umms-local-stand/blob/main/docs/proxy-contract-extract.md";
 
 const operations = [
@@ -30,6 +31,10 @@ function Icon({ children }) {
 }
 
 export default function App() {
+  const [q, setQ] = useState("");
+  const [selOp, setSelOp] = useState("searchPersonFile");
+  const fOps = operations.filter(([, n, l]) => !q || n.toLowerCase().includes(q.toLowerCase()) || l.toLowerCase().includes(q.toLowerCase()));
+  const fMocks = mockOperations.filter((n) => !q || n.toLowerCase().includes(q.toLowerCase()));
   return (
     <main>
       <header className="topbar">
@@ -96,7 +101,8 @@ export default function App() {
           <p>Этот список восстановлен по доступному C# proxy. Это legacy-набор клиента, а не перечень обработчиков Python Mock.</p>
         </div>
         <div className="operation-grid">
-          {operations.map(([num, name, label, anchor]) => (
+          <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Поиск по операциям..." style={{width:"100%",padding:"10px",marginBottom:"14px",borderRadius:"8px",border:"1px solid #666",background:"transparent",color:"inherit"}} />
+        {fOps.map(([num, name, label, anchor]) => (
             <a
               className="operation"
               key={name}
@@ -116,10 +122,11 @@ export default function App() {
           <p>Расширенный набор локальной заглушки. Эти обработчики не следует считать подтверждёнными операциями исходного legacy-сервиса.</p>
         </div>
         <div className="operation-grid">
-          {mockOperations.map((name, i) => <div className="operation" key={name}><span className="op-num">{String(i + 1).padStart(2, "0")}</span><div><b>{name}</b><small>Python Mock handler</small></div></div>)}
+          {fMocks.map((name, i) => <div className="operation" key={name}><span className="op-num">{String(i + 1).padStart(2, "0")}</span><div><b>{name}</b><small>Python Mock handler</small></div></div>)}
         </div>
       </section>
 
+      <section className="section" id="sandbox"><div className="section-heading compact"><div><div className="eyebrow">02.5 — SOAP 1.1 BUILDER</div><h2>Конструктор тестового <em>XML-запроса</em></h2></div></div><div style={{display:"flex",flexWrap:"wrap",gap:"8px",marginBottom:"12px"}}>{operations.map(([, name]) => <button key={name} type="button" onClick={() => setSelOp(name)} style={{padding:"6px 12px",borderRadius:"8px",border:selOp===name?"1px solid #f59e0b":"1px solid #555",background:"transparent",color:"inherit",cursor:"pointer"}}>{name}</button>)}</div><pre style={{padding:"14px",border:"1px solid #555",borderRadius:"10px",overflowX:"auto"}}>{`<soapenv:Envelope xmlns:soapenv="http://xmlsoap.org" xmlns:np="http://fms.gov.ru">\n  <soapenv:Body>\n    <np:${selOp}>${selOp === "getCountryDictionary" ? "" : "\n      <arg0><in>TEST-PAYLOAD</in></arg0>\n    "}</np:${selOp}>\n  </soapenv:Body>\n</soapenv:Envelope>`}</pre></section>
       <section className="section evidence-section" id="evidence">
         <div className="section-heading">
           <div><div className="eyebrow">03 — VALIDATION</div><h2>Проверки и<br /><em>границы доказательств</em></h2></div>
