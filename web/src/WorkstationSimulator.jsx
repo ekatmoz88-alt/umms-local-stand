@@ -1,38 +1,48 @@
 import { useState } from "react";
 
-const sc = [
-  ["Сценарий 1: Живой человек", "Поиск в ВБД → выгрузка dat.umms (AES-256) → выпуск нового паспорта → откат."],
-  ["Сценарий 2: Мертвый человек", "Выгрузка досье → снятие отметки о смерти → выпуск документа → откат."],
-  ["Сценарий 3: История с нуля", "Создание досье со свидетельства о рождении до паспорта → выгрузка и удаление."]
+const cards = [
+  ["01", "Сценарий №1: Поиск и восстановление", "Поиск в ВБД (МС) → выгрузка dat.umms (AES-256) → восстановление в БД ИР", "s1"],
+  ["02", "Сценарий №2: Замена документа", "Выгрузка досье → аннулирование старого паспорта и выпуск нового → откат", "s2"],
+  ["03", "Сценарий №3: Новое задание (СС → МС)", "Блок «Предыдущий документ» на СС → съёмный носитель → импорт в ИС", "s3"],
+  ["04", "Сценарий №4: Новое досье / человек", "Создание досье с нуля или восстановление сведений без выпуска документа", "s4"]
 ];
 
 export default function WorkstationSimulator() {
-  const [tab, setTab] = useState("s");
+  const [open, setOpen] = useState("s1");
   const [fio, setFio] = useState("Синтетический Павел Андреевич");
-  const [idx, setIdx] = useState(0);
   const [ok, setOk] = useState(false);
-  const b = (a) => ({ padding: "6px 12px", borderRadius: "8px", border: a ? "1px solid #f59e0b" : "1px solid #555", background: "transparent", color: "inherit", cursor: "pointer" });
 
   return (
     <section className="section" id="simulator">
       <div className="section-heading compact">
-        <div><div className="eyebrow">02.2 — WORKSTATION SIMULATOR</div><h2>Макет <em>МС и СС</em></h2></div>
+        <div><div className="eyebrow">02.2 — WORKSTATION SIMULATOR</div><h2>Сценарии <em>№1–№4 (МС и СС)</em></h2></div>
+        <p>Нажмите на карточку сценария, чтобы раскрыть параметры шага и протестировать выгрузку.</p>
       </div>
-      <div style={{ display: "flex", gap: "8px", marginBottom: "12px" }}>
-        <button type="button" style={b(tab === "s")} onClick={() => setTab("s")}>Поиск и экспорт (МС)</button>
-        <button type="button" style={b(tab === "c")} onClick={() => setTab("c")}>Сценарии 1–3 (СС)</button>
-      </div>
-      <div style={{ padding: "14px", border: "1px solid #555", borderRadius: "10px" }}>
-        {tab === "s" ? <>
-          <input value={fio} onChange={e => setFio(e.target.value)} style={{ padding: "8px", marginRight: "8px", borderRadius: "6px", border: "1px solid #666", background: "transparent", color: "inherit" }} />
-          <button type="button" style={b(ok)} onClick={() => setOk(true)}>{ok ? "dat.umms (AES-256) ✓" : "Экспорт в СС"}</button>
-          <p style={{ marginTop: "8px", marginBottom: 0 }}><small>{fio} · Паспорт 8888 654321</small></p>
-        </> : <>
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "8px" }}>
-            {sc.map(([n], i) => <button key={n} type="button" style={b(idx === i)} onClick={() => setIdx(i)}>{n}</button>)}
-          </div>
-          <p style={{ margin: 0 }}>{sc[idx][1]}</p>
-        </>}
+      <div className="operation-grid">
+        {cards.map(([num, title, desc, key]) => {
+          const active = open === key;
+          return (
+            <div className="operation" key={key} onClick={() => setOpen(active ? null : key)} style={{cursor:"pointer",flexDirection:"column",alignItems:"stretch"}}>
+              <div style={{display:"flex",alignItems:"center",gap:"12px"}}>
+                <span className="op-num">{num}</span>
+                <div style={{flex:1}}><b>{title}</b><small>{desc}</small></div>
+                <span>{active ? "▴" : "▾"}</span>
+              </div>
+              {active && (
+                <div onClick={e => e.stopPropagation()} style={{marginTop:"10px",paddingTop:"10px",borderTop:"1px solid rgba(128,128,128,0.3)",fontSize:"12px"}}>
+                  {key === "s1" ? (
+                    <>
+                      <input value={fio} onChange={e => setFio(e.target.value)} style={{padding:"6px",marginRight:"8px",borderRadius:"6px",border:"1px solid #666",background:"transparent",color:"inherit"}} />
+                      <button type="button" onClick={() => setOk(true)} style={{padding:"6px 10px",borderRadius:"6px",border:"1px solid #f59e0b",background:"transparent",color:"inherit",cursor:"pointer"}}>{ok ? "dat.umms (AES-256) ✓" : "Выгрузить dat.umms"}</button>
+                    </>
+                  ) : (
+                    <span>Маршрут: Стационарная станция → съёмный носитель → Мобильная станция → БД ИР → откат.</span>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     </section>
   );
