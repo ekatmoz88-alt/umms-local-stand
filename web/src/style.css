@@ -14,3 +14,15 @@
 .scope-note b {
   color: #f4ff81;
 }
+
+.flow-card { padding: 26px 22px; }
+.flow-card .step { font-size: 1rem; font-weight: 700; }
+.flow-card .icon { font-size: 2rem; }
+.flow-card b { font-size: 1.35rem; margin-top: 8px; display: block; }
+.flow-card small { font-size: 1.05rem; opacity: 0.92; display: block; margin-top: 4px; }
+.operation { padding: 22px 24px; }
+.operation .op-num { font-size: 1.15rem; font-weight: 700; }
+.operation b { font-size: 1.25rem; display: block; }
+.operation small { font-size: 1rem; opacity: 0.92; display: block; margin-top: 4px; }
+.scope-note { padding: 20px 24px; }
+.scope-note p { font-size: 1.35rem; font-weight: 600; color: #e5ff3b; }
