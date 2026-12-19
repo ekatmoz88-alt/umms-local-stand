@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { dtoFields, net8Url } from "./dtoFields";
+import HeroDiagram from "./HeroDiagram";
 import SoapPlayground from "./SoapPlayground";
 import WorkstationSimulator from "./WorkstationSimulator";
 const contractUrl = "https://github.com/ekatmoz88-alt/umms-local-stand/blob/main/docs/proxy-contract-extract.md";
@@ -123,14 +124,7 @@ export default function App() {
             <a className="text-button" href="#scope">Посмотреть устройство <span>↓</span></a>
           </div>
         </div>
-        <div className="hero-visual" aria-label="Схема локального SOAP обмена">
-          <div className="orbit orbit-one" /><div className="orbit orbit-two" />
-          <div className="core"><span>SOAP</span><small>1.1</small></div>
-          <div className="node node-client"><b>C#</b><small>proxy</small></div>
-          <div className="node node-mock"><b>MOCK</b><small>127.0.0.1</small></div>
-          <div className="connector connector-a" /><div className="connector connector-b" />
-          <div className="visual-caption">REQUEST <span>→</span> RESPONSE</div>
-        </div>
+        <HeroDiagram />
         <div className="hero-foot">
           <span>01 / TECHNICAL INVESTIGATION</span>
           <span>SOAP 1.1 <i>•</i> C# PROXY <i>•</i> PYTHON MOCK</span>
