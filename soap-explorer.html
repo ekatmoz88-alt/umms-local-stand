@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UMMS SOAP 1.1 Explorer</title>
+<style>
+:root{color-scheme:light;--bg:#f2eee5;--paper:#fffdf7;--ink:#242b28;--muted:#6b716b;--teal:#426e62;--terra:#b66b4f;--gold:#d2a64d;--line:#d8d1c3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{padding:30px max(22px,calc((100vw - 1180px)/2));background:#26332e;color:#f8f0df;border-bottom:5px solid var(--gold)}
+.kicker{font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:#d9b36b;font-weight:700}
+h1{font-size:clamp(2rem,5vw,3.8rem);line-height:1;margin:10px 0;font-family:Georgia,serif;font-weight:500}
+header p{max-width:760px;color:#d7ded6;margin:12px 0 0}
+main{max-width:1180px;margin:26px auto;padding:0 20px}
+.notice{padding:14px 16px;background:#f8e8c9;border-left:4px solid var(--terra);margin-bottom:20px;font-size:.9rem}
+.layout{display:grid;grid-template-columns:280px 1fr;gap:18px}
+aside,.work{background:var(--paper);border:1px solid var(--line);padding:18px}
+h2{font:600 1.3rem Georgia,serif;margin:0 0 12px}
+h3{font-size:1rem;margin:0 0 8px}
+.scenario{display:block;width:100%;text-align:left;padding:12px;margin:7px 0;border:1px solid var(--line);background:#f8f4eb;color:var(--ink);cursor:pointer}
+.scenario.active{border-color:var(--teal);background:#e5eee8;box-shadow:inset 4px 0 var(--teal)}
+.scenario small{display:block;color:var(--muted);margin-top:3px}
+label{display:block;font-weight:700;font-size:.82rem;margin:14px 0 6px}
+input,textarea,select{width:100%;padding:10px;border:1px solid var(--line);background:#fff;font:inherit}
+textarea{min-height:290px;resize:vertical;font:13px/1.5 ui-monospace,monospace}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}
+button.action{border:0;background:var(--teal);color:white;padding:10px 15px;font-weight:700;cursor:pointer}
+button.secondary{background:#e9dfca;color:var(--ink)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.meta{color:var(--muted);font-size:.82rem}
+.response{min-height:140px;background:#242b28;color:#e8eee8;padding:14px;white-space:pre-wrap;overflow:auto;font:12px/1.5 ui-monospace,monospace}
+.status{font-weight:700;margin:8px 0}.ok{color:#2c7556}.bad{color:#ad493b}
+.catalog{margin-top:20px;background:var(--paper);border:1px solid var(--line);padding:18px}
+table{width:100%;border-collapse:collapse;font-size:.86rem}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--teal)}
+footer{max-width:1180px;margin:24px auto;padding:0 20px 35px;color:var(--muted);font-size:.8rem}
+@media(max-width:760px){.layout{grid-template-columns:1fr}aside{order:0}.work{order:1}textarea{min-height:230px}}
+</style></head>
+<body>
+<header><div class="kicker">UMMS · Local mock stand · SOAP 1.1</div><h1>SOAP Explorer</h1><p>Интерактивная лаборатория XML-запросов к локальному mock-серверу. Выбирай поддерживаемый сценарий, смотри SOAP Envelope, редактируй XML и отправляй тестовый запрос.</p></header>
+<main>
+<div class="notice"><b>Важно о границах:</b> это локальный mock, а не сервер UMMS. Он реализует только <code>searchPersonFile</code>, <code>processS3</code> и <code>rollbackS3</code>. Девять операций ниже извлечены из C# proxy; остальные не реализованы в mock. Все примеры используют синтетические данные.</div>
+<div class="layout">
+<aside><h2>Сценарии mock</h2>
+<button class="scenario active" data-id="searchPersonFile">01 · searchPersonFile<small>Поиск тестового личного дела</small></button>
+<button class="scenario" data-id="processS3">02 · processS3<small>Тестовая обработка сценария S3</small></button>
+<button class="scenario" data-id="rollbackS3">03 · rollbackS3<small>Проверка порядка полей и откат</small></button>
+<label for="endpoint">Локальный endpoint</label><input id="endpoint" value="http://127.0.0.1:8099/mock">
+<p class="meta">Сервер слушает только loopback: 127.0.0.1:8099.</p>
+<div class="actions"><button class="action secondary" id="health">Проверить /health</button></div>
+</aside>
+<section class="work"><h2 id="scenario-title">searchPersonFile</h2><p class="meta" id="scenario-desc">Отправляет синтетический запрос поиска. Ответ содержит один тестовый результат.</p>
+<label for="soap-action">SOAPAction (не задан mock-контрактом)</label><input id="soap-action" value="" placeholder="Оставить пустым">
+<label for="request">SOAP 1.1 request XML</label><textarea id="request" spellcheck="false"></textarea>
+<div class="actions"><button class="action" id="send">Отправить запрос</button><button class="action secondary" id="copy">Копировать XML</button><button class="action secondary" id="reset">Сбросить пример</button></div>
+<div class="status" id="status" aria-live="polite">Запрос ещё не отправлялся.</div>
+<label>HTTP / SOAP response</label><pre class="response" id="response">Ответ сервера появится здесь.</pre>
+</section></div>
+<section class="catalog"><h2>Каталог операций из C# proxy</h2><p class="meta">Source-based extraction. Наличие метода в proxy не означает, что он реализован в mock.</p>
+<table><thead><tr><th>Операция</th><th>Статус в mock</th></tr></thead><tbody>
+<tr><td>getAddressDetail</td><td>Только контракт proxy</td></tr><tr><td>getCountryDictionary</td><td>Только контракт proxy</td></tr><tr><td>getDocumentDetail</td><td>Только контракт proxy</td></tr><tr><td>getPersonAddresses</td><td>Только контракт proxy</td></tr><tr><td>getPersonCasesInfo</td><td>Только контракт proxy</td></tr><tr><td>getPersonDocuments</td><td>Только контракт proxy</td></tr><tr><td>issueNewDocument</td><td>Только контракт proxy</td></tr><tr><td>rollbackIssueNewDocument</td><td>Только контракт proxy</td></tr><tr><td>searchPersonFile</td><td><b>Реализована в mock</b></td></tr>
+<tr><td>processS3</td><td><b>Реализована в mock</b></td></tr><tr><td>rollbackS3</td><td><b>Реализована в mock</b></td></tr>
+</tbody></table>
+<p class="meta">Документация: <a href="docs/API.md">API Reference</a> · <a href="docs/proxy-contract-extract.md">Извлечение контракта</a> · <a href="README.md">README</a></p>
+</section></main>
+<footer>UMMS Local Stand · SOAP 1.1 · NDA-safe synthetic examples · Не подключать к рабочим системам.</footer>
+<script>
+const NS="http://fms.gov.ru";
+const samples={
+searchPersonFile:{title:"searchPersonFile",desc:"Mock возвращает один синтетический результат. XML-структура минимальна: сервер mock не проверяет бизнес-поля поиска.",xml:`<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <ns:searchPersonFile xmlns:ns="http://fms.gov.ru">
+      <arg0><in><personParams><fio>ТЕСТОВЫЙ ПРИМЕР</fio></personParams></in></arg0>
+    </ns:searchPersonFile>
+  </soap:Body>
+</soap:Envelope>`},
+processS3:{title:"processS3",desc:"Тестовый mock фиксирует запрос и возвращает синтетические идентификаторы person/document.",xml:`<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <ns:processS3 xmlns:ns="http://fms.gov.ru">
+      <arg0><in>TEST-S3-PAYLOAD</in></arg0>
+    </ns:processS3>
+  </soap:Body>
+</soap:Envelope>`},
+rollbackS3:{title:"rollbackS3",desc:"Mock проверяет наличие arg0/in и порядок дочерних полей. Допустимый порядок: previousPdd, newPdd, issueNewPddCaseInfo, invalidateBasePddCaseInfo, nextCase.",xml:`<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <ns:rollbackS3 xmlns:ns="http://fms.gov.ru">
+      <arg0><in xmlns="http://fms.gov.ru">
+        <previousPdd/>
+        <newPdd/>
+        <issueNewPddCaseInfo/>
+        <invalidateBasePddCaseInfo/>
+        <nextCase/>
+      </in></arg0>
+    </ns:rollbackS3>
+  </soap:Body>
+</soap:Envelope>`}
+};
+let selected="searchPersonFile";
+const $=id=>document.getElementById(id);
+function choose(id){selected=id;document.querySelectorAll(".scenario").forEach(b=>b.classList.toggle("active",b.dataset.id===id));$("scenario-title").textContent=samples[id].title;$("scenario-desc").textContent=samples[id].desc;$("request").value=samples[id].xml;$("status").textContent="Пример загружен. Запрос ещё не отправлялся.";$("status").className="status";}
+document.querySelectorAll(".scenario").forEach(b=>b.addEventListener("click",()=>choose(b.dataset.id)));
+$("reset").onclick=()=>choose(selected);
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("request").value);$("status").textContent="XML скопирован."; $("status").className="status ok";}catch(e){$("status").textContent="Не удалось скопировать. Выдели XML вручную."; $("status").className="status bad";}};
+$("health").onclick=async()=>{const base=$("endpoint").value.replace(/\/mock\/?$/,"");try{const r=await fetch(base+"/health");$("response").textContent="HTTP "+r.status+"\n"+await r.text();$("status").textContent=r.ok?"Локальный mock доступен.":"Health check вернул ошибку.";$("status").className="status "+(r.ok?"ok":"bad");}catch(e){$("status").textContent="Нет соединения. Запусти python3 mock_server.py на своём компьютере.";$("status").className="status bad";}};
+$("send").onclick=async()=>{const url=$("endpoint").value.trim();$("status").textContent="Отправка…";$("status").className="status";$("response").textContent="Ожидание ответа…";try{const headers={"Content-Type":"text/xml; charset=utf-8"};const action=$("soap-action").value.trim();if(action)headers.SOAPAction=action;const r=await fetch(url,{method:"POST",headers,body:$("request").value});const body=await r.text();$("response").textContent="HTTP "+r.status+" "+r.statusText+"\n\n"+body;$("status").textContent=r.ok?"Ответ получен.":"Сервер вернул ошибку / SOAP Fault."; $("status").className="status "+(r.ok?"ok":"bad");}catch(e){$("response").textContent=String(e);$("status").textContent="Не удалось выполнить запрос. Проверь, что mock запущен, endpoint указан верно и страница загружена с разрешённого origin."; $("status").className="status bad";}};
+choose(selected);
+</script></body></html>
