@@ -40,28 +40,3 @@ public static class UserLayoutProvider
         Serializer.Serialize(stream, model);
     }
 }
-
-public static class DefaultLayoutProvider
-{
-    public static IReadOnlyDictionary<string, string> Layouts { get; } = new Dictionary<string, string>
-    {
-        ["Пустой паспорт"] = "EmptyLayout.xml",
-        ["Паспорт с тестовыми данными"] = "SyntheticLayout.xml"
-    };
-
-    public static PassportLayoutModel? GetModel(string layoutFileName, string baseDir = "Common") =>
-        UserLayoutProvider.LoadLayout(Path.Combine(AppContext.BaseDirectory, baseDir, layoutFileName));
-}
-}
-
-public static class DefaultLayoutProvider
-{
-    public static IReadOnlyDictionary<string, string> Layouts { get; } = new Dictionary<string, string>
-    {
-        ["Пустой паспорт"] = "EmptyLayout.xml",
-        ["Паспорт с тестовыми данными"] = "SyntheticLayout.xml"
-    };
-
-    public static PassportLayoutModel? GetModel(string layoutFileName, string baseDir = "Common") =>
-        UserLayoutProvider.LoadLayout(Path.Combine(AppContext.BaseDirectory, baseDir, layoutFileName));
-}

@@ -31,3 +31,8 @@ public sealed class UmmsSoapClient(HttpClient httpClient)
         using var aes = Aes.Create();
         aes.Key = SHA256.HashData(Encoding.UTF8.GetBytes(pass));
         aes.GenerateIV();
+        using var enc = aes.CreateEncryptor();
+        var plain = Encoding.UTF8.GetBytes(xml);
+        return [.. aes.IV, .. enc.TransformFinalBlock(plain, 0, plain.Length)];
+    }
+}
