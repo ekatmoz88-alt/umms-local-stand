@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { dtoFields, net8Url } from "./dtoFields";
+import SoapPlayground from "./SoapPlayground";
 import WorkstationSimulator from "./WorkstationSimulator";
 const contractUrl = "https://github.com/ekatmoz88-alt/umms-local-stand/blob/main/docs/proxy-contract-extract.md";
 
@@ -201,7 +202,7 @@ export default function App() {
 
       <WorkstationSimulator />
 
-      <section className="section" id="sandbox"><div className="section-heading compact"><div><div className="eyebrow">02.5 — SOAP 1.1 BUILDER</div><h2>Конструктор тестового <em>XML-запроса</em></h2></div></div><div style={{display:"flex",flexWrap:"wrap",gap:"8px",marginBottom:"12px"}}>{operations.map(([, name]) => <button key={name} type="button" onClick={() => setSelOp(name)} style={{padding:"6px 12px",borderRadius:"8px",border:selOp===name?"1px solid #f59e0b":"1px solid #555",background:"transparent",color:"inherit",cursor:"pointer"}}>{name}</button>)}</div><div style={{display:"flex",justifyContent:"flex-end",marginBottom:"8px"}}><button type="button" onClick={e => { const xml = e.currentTarget.parentElement.nextSibling.textContent; navigator.clipboard.writeText(xml); setCopied(true); setTimeout(() => setCopied(false), 1800); }} style={{padding:"6px 12px",borderRadius:"8px",border:copied?"1px solid #10b981":"1px solid #666",background:"transparent",color:copied?"#10b981":"inherit",cursor:"pointer"}}>{copied ? "Скопировано ✓" : "Скопировать XML"}</button></div><pre style={{padding:"14px",border:"1px solid #555",borderRadius:"10px",overflowX:"auto"}}>{`<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:np="http://fms.gov.ru">\n  <soapenv:Body>\n    <np:${selOp}>${xmlPayloads[selOp] ?? ""}${xmlPayloads[selOp] ? "\n    " : ""}</np:${selOp}>\n  </soapenv:Body>\n</soapenv:Envelope>`}</pre></section>
+      <SoapPlayground operations={operations} xmlPayloads={xmlPayloads} />
       <section className="section evidence-section" id="evidence">
         <div className="section-heading">
           <div><div className="eyebrow">03 — VALIDATION</div><h2>Проверки и<br /><em>границы доказательств</em></h2></div>
