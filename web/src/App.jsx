@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { dtoFields, net8Url } from "./dtoFields";
+import WorkstationSimulator from "./WorkstationSimulator";
 const contractUrl = "https://github.com/ekatmoz88-alt/umms-local-stand/blob/main/docs/proxy-contract-extract.md";
 
 const operations = [
@@ -94,6 +96,7 @@ export default function App() {
   const [q, setQ] = useState("");
   const [selOp, setSelOp] = useState("searchPersonFile");
   const [copied, setCopied] = useState(false);
+  const [openOp, setOpenOp] = useState("searchPersonFile");
   const fOps = operations.filter(([, n, l]) => !q || n.toLowerCase().includes(q.toLowerCase()) || l.toLowerCase().includes(q.toLowerCase()));
   const fMocks = mockOperations.filter((n) => !q || n.toLowerCase().includes(q.toLowerCase()));
   return (
@@ -103,7 +106,8 @@ export default function App() {
         <nav>
           <a href="#scope">Область проверки</a>
           <a href="#operations">Операции</a>
-          <a href="#evidence">Доказательства</a>
+          <a href="#simulator">Макет МС/СС</a>
+          <a href={net8Url} target="_blank" rel="noreferrer">.NET 8 код ↗</a>
           <a className="github-link" href="https://github.com/ekatmoz88-alt/umms-local-stand" target="_blank" rel="noreferrer">GitHub <span>↗</span></a>
         </nav>
       </header>
@@ -163,19 +167,27 @@ export default function App() {
         </div>
         <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Поиск по операциям..." style={{width:"100%",padding:"10px",marginBottom:"14px",borderRadius:"8px",border:"1px solid #666",background:"transparent",color:"inherit"}} />
         <div className="operation-grid">
-        {fOps.map(([num, name, label, anchor]) => (
-            <a
-              className="operation"
-              key={name}
-              href={`${contractUrl}#${anchor}`}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`${name}: открыть сигнатуру в выборке контракта`}
-              title="Открыть сигнатуру операции в выборке контракта"
-            >
-              <span className="op-num">{num}</span><div><b>{name}</b><small>{label}</small></div><span className="op-arrow" aria-hidden="true">↗</span>
-            </a>
-          ))}
+        {fOps.map(([num, name, label, anchor]) => {
+          const isOpen = openOp === name;
+          return (
+            <div className="operation" key={name} id={`op-${name}`} onClick={() => setOpenOp(isOpen ? null : name)} style={{cursor:"pointer",flexDirection:"column",alignItems:"stretch"}}>
+              <div style={{display:"flex",alignItems:"center",gap:"12px"}}>
+                <span className="op-num">{num}</span>
+                <div style={{flex:1}}><b>{name}</b><small>{label}</small></div>
+                <a href={`${contractUrl}#${anchor}`} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} title="Контракт">↗</a>
+                <span style={{fontSize:"12px",opacity:0.8}}>{isOpen ? "▴" : "▾"}</span>
+              </div>
+              {isOpen && dtoFields[name] && (
+                <div onClick={e => e.stopPropagation()} style={{marginTop:"10px",paddingTop:"10px",borderTop:"1px solid rgba(128,128,128,0.3)",fontSize:"12px"}}>
+                  {dtoFields[name].map(([f, t, d]) => (
+                    <div key={f} style={{marginBottom:"6px"}}><code>{f}</code> <span style={{opacity:0.7}}>({t})</span> — {d}</div>
+                  ))}
+                  <a href={net8Url} target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:"4px",fontWeight:600}}>Открыть реализацию на C# (.NET 8) ↗</a>
+                </div>
+              )}
+            </div>
+          );
+        })}
         </div>
         <a className="inline-link" href={contractUrl} target="_blank" rel="noreferrer">Читать выборку контракта и DTO <span>↗</span></a>
         <div className="section-heading compact" style={{marginTop: "42px"}}>
@@ -186,6 +198,8 @@ export default function App() {
           {fMocks.map((name, i) => <div className="operation" key={name}><span className="op-num">{String(i + 1).padStart(2, "0")}</span><div><b>{name}</b><small>Python Mock handler</small></div></div>)}
         </div>
       </section>
+
+      <WorkstationSimulator />
 
       <section className="section" id="sandbox"><div className="section-heading compact"><div><div className="eyebrow">02.5 — SOAP 1.1 BUILDER</div><h2>Конструктор тестового <em>XML-запроса</em></h2></div></div><div style={{display:"flex",flexWrap:"wrap",gap:"8px",marginBottom:"12px"}}>{operations.map(([, name]) => <button key={name} type="button" onClick={() => setSelOp(name)} style={{padding:"6px 12px",borderRadius:"8px",border:selOp===name?"1px solid #f59e0b":"1px solid #555",background:"transparent",color:"inherit",cursor:"pointer"}}>{name}</button>)}</div><div style={{display:"flex",justifyContent:"flex-end",marginBottom:"8px"}}><button type="button" onClick={e => { const xml = e.currentTarget.parentElement.nextSibling.textContent; navigator.clipboard.writeText(xml); setCopied(true); setTimeout(() => setCopied(false), 1800); }} style={{padding:"6px 12px",borderRadius:"8px",border:copied?"1px solid #10b981":"1px solid #666",background:"transparent",color:copied?"#10b981":"inherit",cursor:"pointer"}}>{copied ? "Скопировано ✓" : "Скопировать XML"}</button></div><pre style={{padding:"14px",border:"1px solid #555",borderRadius:"10px",overflowX:"auto"}}>{`<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:np="http://fms.gov.ru">\n  <soapenv:Body>\n    <np:${selOp}>${xmlPayloads[selOp] ?? ""}${xmlPayloads[selOp] ? "\n    " : ""}</np:${selOp}>\n  </soapenv:Body>\n</soapenv:Envelope>`}</pre></section>
       <section className="section evidence-section" id="evidence">
