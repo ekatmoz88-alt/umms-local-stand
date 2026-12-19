@@ -212,8 +212,30 @@ def build_search_person_file_response() -> bytes:
 class UmmsSoapHandler(BaseHTTPRequestHandler):
     server_version = "UMMSLocalMock/1.1"
 
+    def _send_cors_headers(self) -> None:
+        origin = self.headers.get("Origin", "")
+        allowed = {
+            "https://ekatmoz88-alt.github.io",
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+        }
+        if origin in allowed:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, SOAPAction")
+
+    def do_OPTIONS(self) -> None:
+        if self.path != PATH:
+            self.send_error(404, "Not Found")
+            return
+        self.send_response(204)
+        self._send_cors_headers()
+        self.end_headers()
+
     def _send_xml(self, status_code: int, payload: bytes) -> None:
         self.send_response(status_code)
+        self._send_cors_headers()
         self.send_header("Content-Type", "text/xml; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
