@@ -13,7 +13,13 @@
 - **Тесты:** 4 проверки: порядок полей `rollbackS3`, пустой SOAP-ответ, отказ при неверном порядке и проверка синтетического `searchPersonFile`-ответа по локальной XSD.
 - **Документация:** [API.md](docs/API.md), [выборка SOAP-контракта](docs/proxy-contract-extract.md), [модель данных и хранение SQLite](docs/data-model-and-storage.md), [security-audit.md](docs/security-audit.md), [requirements-traceability.md](docs/requirements-traceability.md).
 
-## Граница контракта\n\n`docs/API.md` и `docs/proxy-contract-extract.md` описывают девять операций, извлечённых из C# SOAP proxy. Это не означает, что все девять операций реализованы в текущем mock. Namespace `http://fms.gov.ru` и XSD в `docs/schema/` используются только локальным тестовым стендом; они не объявляются исходным WSDL или подтверждённым namespace production-сервиса.\n\nMock не реализует авторизацию и не предназначен для подключения к рабочей сети.\n\n## 🚀 Быстрый старт
+## Граница контракта
+
+`docs/API.md` и `docs/proxy-contract-extract.md` описывают 11 операций, извлечённых из C# SOAP proxy. Это не означает, что все девять операций реализованы в текущем mock. Namespace `http://fms.gov.ru` и XSD в `docs/schema/` используются только локальным тестовым стендом; они не объявляются исходным WSDL или подтверждённым namespace production-сервиса.
+
+Mock не реализует авторизацию и не предназначен для подключения к рабочей сети.
+
+## 🚀 Быстрый старт
 ```bash
 python3 mock_server.py            # http://127.0.0.1:8099/mock
 python3 -m unittest discover -s tests -v
