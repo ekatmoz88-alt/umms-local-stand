@@ -1,22 +1,29 @@
-import { useState } from "react";
-
-const steps = [
-  ["C# (.NET 8)", "Асинхронный SOAP 1.1 клиент"],
-  ["SOAP 1.1 XML", "Envelope · Body · Namespace"],
-  ["Python Mock", "Живой ответ /api/mock (200 / Fault)"],
-  ["AES-256", "Контейнер обмена dat.umms"]
-];
-
 export default function HeroDiagram() {
-  const [i, setI] = useState(0);
   return (
-    <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: "10px" }}>
-      {steps.map(([title, note], idx) => (
-        <button key={title} type="button" onClick={() => setI(idx)} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 18px", borderRadius: "12px", border: i === idx ? "1px solid #e5ff3b" : "1px solid rgba(255,255,255,0.12)", background: i === idx ? "rgba(229,255,59,0.07)" : "transparent", color: "inherit", cursor: "pointer", fontSize: "15px" }}>
-          <strong style={{ color: i === idx ? "#e5ff3b" : "inherit" }}>{title}</strong>
-          <span style={{ fontSize: "13px", opacity: 0.7 }}>{note}</span>
-        </button>
-      ))}
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+      <svg viewBox="0 0 360 220" width="100%" style={{ maxWidth: "360px" }} aria-label="Схема обмена SOAP 1.1">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#e5ff3b" stopOpacity="0.2" />
+            <stop offset="50%" stopColor="#e5ff3b" stopOpacity="0.9" />
+            <stop offset="100%" stopColor="#10b981" stopOpacity="0.4" />
+          </linearGradient>
+        </defs>
+        <line x1="80" y1="110" x2="280" y2="110" stroke="url(#g)" strokeWidth="2" strokeDasharray="5 5" />
+        <rect x="20" y="76" width="96" height="68" rx="14" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.2)" />
+        <text x="68" y="106" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="700">.NET 8</text>
+        <text x="68" y="124" textAnchor="middle" fill="#888" fontSize="11">SOAP 1.1</text>
+        <rect x="244" y="76" width="96" height="68" rx="14" fill="rgba(229,255,59,0.06)" stroke="#e5ff3b" />
+        <text x="292" y="106" textAnchor="middle" fill="#e5ff3b" fontSize="14" fontWeight="700">MOCK</text>
+        <text x="292" y="124" textAnchor="middle" fill="#aaa" fontSize="11">/api/mock</text>
+        <circle cx="180" cy="110" r="6" fill="#e5ff3b">
+          <animate attributeName="r" values="5;10;5" dur="2.2s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="1;0.35;1" dur="2.2s" repeatCount="indefinite" />
+        </circle>
+      </svg>
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", letterSpacing: "0.08em", opacity: 0.8 }}>
+        <span className="pulse" /> <span>ENDPOINT /API/MOCK · READY</span>
+      </div>
     </div>
   );
 }
