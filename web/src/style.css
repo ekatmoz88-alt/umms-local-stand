@@ -5,3 +5,12 @@
 @media(max-width:640px){.topbar{height:65px}.topbar nav a:not(.github-link){display:none}.hero{display:block;padding:70px 24px 90px}.hero h1{font-size:60px}.hero-visual{height:290px;margin:10px auto 0;max-width:400px;transform:scale(.82)}.hero-foot{left:24px;right:24px;font-size:8px}.hero-foot span:last-child{display:none}.metrics{grid-template-columns:repeat(2,1fr);gap:22px;padding:25px 24px}.metrics div{padding-left:0;border:0}.metrics strong{font-size:25px}.metrics span{font-size:10px}.section{padding:72px 24px}.section-heading{display:block;margin-bottom:35px}.section-heading>p{margin-top:22px}.section-heading h2{font-size:42px}.flow{grid-template-columns:1fr 18px 1fr;gap:5px}.flow-card{min-height:135px;padding:15px 11px}.flow-card b{font-size:11px}.flow-card small{font-size:8px}.flow-card:nth-of-type(5),.flow-card:nth-of-type(7){display:none}.operation-grid{grid-template-columns:1fr}.operation{min-height:68px}.evidence-layout{grid-template-columns:1fr}.result-strip{flex-wrap:wrap;gap:9px}.result-label{flex-basis:100%;margin:0}.result-strip small{flex-basis:100%;text-align:left}.docs-grid{grid-template-columns:1fr 1fr;gap:8px}.docs-grid a{min-height:135px;padding:15px 12px}.docs-grid b{font-size:13px}.docs-grid small{font-size:9px}footer{flex-wrap:wrap;gap:18px;padding:25px 24px}footer>span{order:3;flex-basis:100%}}
 
 .operation:hover,.operation:focus-visible{border-color:var(--lime);outline:none}.operation:hover .op-arrow,.operation:focus-visible .op-arrow{color:var(--lime);transform:translate(2px,-2px)}.op-arrow{transition:color .2s,transform .2s}
+
+.scope-note p {
+  font-size: 1.15rem;
+  line-height: 1.5;
+  color: #e5ff3b;
+}
+.scope-note b {
+  color: #f4ff81;
+}
