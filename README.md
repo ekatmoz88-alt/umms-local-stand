@@ -15,6 +15,29 @@
 
 - **Доменная модель (.NET 8 DTO):** `dotnet-client/UmmsDomainModels.cs` (`dotnet test dotnet-client/Umms.ModernClient.csproj`) и аудит 9 классов `Common.Data.Models.Umms` в [docs/domain-models.md](docs/domain-models.md).
 
+## Docker Compose
+
+The Python SOAP mock can run as an isolated local container. The container listens on
+`0.0.0.0:8099` internally, while Compose publishes it only on the host loopback
+interface by default. Audit records are stored in the named volume
+`umms-mock-data`.
+
+```bash
+docker compose up --build -d
+docker compose ps
+curl http://127.0.0.1:8099/health
+docker compose logs -f umms-mock
+docker compose down
+```
+
+To use a different host port, set `UMMS_MOCK_PUBLISHED_PORT`. The named volume is
+preserved by `docker compose down`; remove it explicitly with
+`docker compose down --volumes` only when you intend to delete the mock audit data.
+
+The default non-containerized server binding remains `127.0.0.1`. Container binding
+and the SQLite path are configurable through `UMMS_MOCK_HOST`,
+`UMMS_MOCK_PORT`, and `UMMS_MOCK_DB_PATH`.
+
 ## Граница контракта
 
 `docs/API.md` и `docs/proxy-contract-extract.md` описывают 11 операций, извлечённых из C# SOAP proxy. Это не означает, что все девять операций реализованы в текущем mock. Namespace `http://fms.gov.ru` и XSD в `docs/schema/` используются только локальным тестовым стендом; они не объявляются исходным WSDL или подтверждённым namespace production-сервиса.
