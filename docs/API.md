@@ -37,7 +37,7 @@
 
 ## Граница с локальным mock
 
-Локальный mock в `mock_server.py` реализует только три тестовые операции: `searchPersonFile`, `processS3` и `rollbackS3`. Его namespace `http://fms.gov.ru` и XSD в `docs/schema/` являются частью локального тестового стенда. Они **не заменяют** namespace и XSD исходного C# proxy, перечисленные выше.
+Локальный mock в `mock_server.py` реализует только три тестовые операции: `searchPersonFile`, `processS3` и `rollbackS3`. Его namespace в публичной версии — синтетические `urn:example:umms:ws`, `urn:example:umms:integration:np` и `urn:example:umms:core`; XSD в `docs/schema/` описывают только mock-контракт. Они **не заменяют** namespace и XSD исходного C# proxy, перечисленные выше.
 
 Тесты подтверждают поведение mock при заданных XML-примерах. Они не доказывают совместимость с настоящим сервером UMMS, серверную бизнес-логику, транзакции или изменение данных.
 
