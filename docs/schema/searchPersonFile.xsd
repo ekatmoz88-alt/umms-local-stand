@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <xs:schema
     xmlns:xs="http://www.w3.org/2001/XMLSchema"
-    xmlns:tns="http://fms.gov.ru"
-    targetNamespace="http://fms.gov.ru"
+    xmlns:tns="urn:example:umms:integration:np"
+    targetNamespace="urn:example:umms:integration:np"
     elementFormDefault="qualified">
   <xs:include schemaLocation="np-types.xsd"/>
   <xs:element name="searchPersonFileResponse">
