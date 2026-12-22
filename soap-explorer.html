@@ -63,34 +63,34 @@ footer{max-width:1180px;margin:24px auto;padding:0 20px 35px;color:var(--muted);
 </section></main>
 <footer>UMMS Local Stand · SOAP 1.1 · NDA-safe synthetic examples · Не подключать к рабочим системам.</footer>
 <script>
-const NS="http://fms.gov.ru";
+const NS_ENV="http://schemas.xmlsoap.org/soap/envelope/";
+const NS_WS="urn:example:umms:ws";
+const NS_NP="urn:example:umms:integration:np";
+const NS_CORE="urn:example:umms:core";
 const samples={
-searchPersonFile:{title:"searchPersonFile",desc:"Mock возвращает один синтетический результат. XML-структура минимальна: сервер mock не проверяет бизнес-поля поиска.",xml:`<?xml version="1.0" encoding="utf-8"?>
-<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+searchPersonFile:{title:"searchPersonFile",desc:"Синтетический запрос поиска. Mock возвращает один тестовый результат; бизнес-поля поиска не валидируются.",xml:`<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="${NS_ENV}">
   <soap:Body>
-    <ns:searchPersonFile xmlns:ns="http://fms.gov.ru">
-      <arg0><in><personParams><fio>ТЕСТОВЫЙ ПРИМЕР</fio></personParams></in></arg0>
+    <ns:searchPersonFile xmlns:ns="${NS_WS}">
+      <arg0><in><PersonParams xmlns="${NS_NP}"><fio>ТЕСТОВЫЙ ПРИМЕР</fio></PersonParams></in></arg0>
     </ns:searchPersonFile>
   </soap:Body>
 </soap:Envelope>`},
-processS3:{title:"processS3",desc:"Тестовый mock фиксирует запрос и возвращает синтетические идентификаторы person/document.",xml:`<?xml version="1.0" encoding="utf-8"?>
-<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+processS3:{title:"processS3",desc:"Синтетический тестовый payload. Mock фиксирует запрос и возвращает тестовые идентификаторы.",xml:`<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="${NS_ENV}">
   <soap:Body>
-    <ns:processS3 xmlns:ns="http://fms.gov.ru">
-      <arg0><in>TEST-S3-PAYLOAD</in></arg0>
-    </ns:processS3>
+    <ns:processS3 xmlns:ns="${NS_WS}"><arg0><in>TEST-S3-PAYLOAD</in></arg0></ns:processS3>
   </soap:Body>
 </soap:Envelope>`},
-rollbackS3:{title:"rollbackS3",desc:"Mock проверяет наличие arg0/in и порядок дочерних полей. Допустимый порядок: previousPdd, newPdd, issueNewPddCaseInfo, invalidateBasePddCaseInfo, nextCase.",xml:`<?xml version="1.0" encoding="utf-8"?>
-<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+rollbackS3:{title:"rollbackS3",desc:"Mock проверяет порядок: previousPdd → newPdd → issueNewPddCaseInfo → invalidateBasePddCaseInfo.",xml:`<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="${NS_ENV}">
   <soap:Body>
-    <ns:rollbackS3 xmlns:ns="http://fms.gov.ru">
-      <arg0><in xmlns="http://fms.gov.ru">
-        <previousPdd/>
-        <newPdd/>
-        <issueNewPddCaseInfo/>
-        <invalidateBasePddCaseInfo/>
-        <nextCase/>
+    <ns:rollbackS3 xmlns:ns="${NS_WS}">
+      <arg0><in>
+        <previousPdd xmlns="${NS_NP}"><person xmlns="${NS_CORE}"><personId>TEST-PERSON-001</personId><lastName>ТЕСТОВЫЙ</lastName><firstName>ИВАН</firstName></person><document xmlns="${NS_CORE}"><series>0000</series><number>000001</number></document></previousPdd>
+        <newPdd xmlns="${NS_NP}"><person xmlns="${NS_CORE}"><personId>TEST-PERSON-001</personId></person><document xmlns="${NS_CORE}"><series>0000</series><number>000002</number></document></newPdd>
+        <issueNewPddCaseInfo xmlns="${NS_NP}"><number xmlns="${NS_CORE}">TEST-CASE-001</number><date xmlns="${NS_CORE}">2026-12-22T10:00:00</date></issueNewPddCaseInfo>
+        <invalidateBasePddCaseInfo xmlns="${NS_NP}"><number xmlns="${NS_CORE}">TEST-CASE-002</number><date xmlns="${NS_CORE}">2026-12-22T10:00:00</date></invalidateBasePddCaseInfo>
       </in></arg0>
     </ns:rollbackS3>
   </soap:Body>
