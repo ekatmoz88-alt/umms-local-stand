@@ -16,13 +16,13 @@ from lxml import etree
 PATH = "/mock"
 
 # SOAP 1.1 envelope namespace.
-# Namespace http://fms.gov.ru используется только тестовым mock-контрактом.
-# Его нельзя считать подтверждённым namespace исходного C# proxy.
+# Namespace urn:example:umms:* — синтетические значения публичного mock-контракта.
+# Они намеренно отличаются от namespace, извлечённых из исходного C# proxy.
 NS = {
     "soap": "http://schemas.xmlsoap.org/soap/envelope/",
-    "ws": "http://fms.gov.ru",
-    "np": "http://fms.gov.ru",
-    "core": "http://fms.gov.ru",
+    "ws": "urn:example:umms:ws",
+    "np": "urn:example:umms:integration:np",
+    "core": "urn:example:umms:core",
 }
 
 ALLOWED_ROLLBACK_S3_FIELDS = [
