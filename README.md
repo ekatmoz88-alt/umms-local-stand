@@ -40,7 +40,7 @@ and the SQLite path are configurable through `UMMS_MOCK_HOST`,
 
 ## Граница контракта
 
-`docs/API.md` и `docs/proxy-contract-extract.md` описывают 11 операций, извлечённых из C# SOAP proxy. Это не означает, что все девять операций реализованы в текущем mock. Namespace `urn:example:umms:*` и XSD в `docs/schema/` используются только публичным синтетическим mock-стендом; они не объявляются исходным WSDL или подтверждённым namespace production-сервиса.
+`docs/API.md` и `docs/proxy-contract-extract.md` описывают 9 операций, извлечённых из C# SOAP proxy. Каталог SOAP Explorer дополнительно показывает два mock-only сценария (`processS3` и `rollbackS3`). Это не означает, что все девять операций реализованы в текущем mock. Namespace `urn:example:umms:*` и XSD в `docs/schema/` используются только публичным синтетическим mock-стендом; они не объявляются исходным WSDL или подтверждённым namespace production-сервиса.
 
 Mock не реализует авторизацию и не предназначен для подключения к рабочей сети.
 
