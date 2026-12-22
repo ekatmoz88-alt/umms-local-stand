@@ -44,14 +44,14 @@ ROLLBACK_S3_REQUEST_XML = """<?xml version="1.0" encoding="utf-8"?>
               <number>654321</number>
               <issued>2021-06-15</issued>
             </document>
-            <entered xmlns="http://fms.gov.ru">true</entered>
+            <entered xmlns="urn:example:umms:integration:np">true</entered>
           </previousPdd>
           <newPdd xmlns="urn:example:umms:integration:np">
-            <person xmlns="http://fms.gov.ru">
+            <person xmlns="urn:example:umms:core">
               <id>1001</id>
               <personId>P-9001</personId>
             </person>
-            <document xmlns="http://fms.gov.ru">
+            <document xmlns="urn:example:umms:core">
               <id>2002</id>
               <type>
                 <type>DOCUMENT_TYPE</type>
@@ -70,10 +70,10 @@ ROLLBACK_S3_REQUEST_XML = """<?xml version="1.0" encoding="utf-8"?>
             <statusDate xmlns="urn:example:umms:core">2026-12-14T10:05:00</statusDate>
           </issueNewPddCaseInfo>
           <invalidateBasePddCaseInfo xmlns="urn:example:umms:integration:np">
-            <id xmlns="http://fms.gov.ru">3002</id>
-            <date xmlns="http://fms.gov.ru">2026-12-14T10:00:00</date>
-            <number xmlns="http://fms.gov.ru">CASE-S3-INV-01</number>
-            <statusDate xmlns="http://fms.gov.ru">2026-12-14T10:05:00</statusDate>
+            <id xmlns="urn:example:umms:core">3002</id>
+            <date xmlns="urn:example:umms:core">2026-12-14T10:00:00</date>
+            <number xmlns="urn:example:umms:core">CASE-S3-INV-01</number>
+            <statusDate xmlns="urn:example:umms:core">2026-12-14T10:05:00</statusDate>
           </invalidateBasePddCaseInfo>
         </in>
       </arg0>
@@ -154,7 +154,7 @@ class TestRollbackS3Contract(unittest.TestCase):
             '<?xml version="1.0" encoding="utf-8"?>'
             '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">'
             '<soap:Body>'
-            '<rollbackS3 xmlns="http://fms.gov.ru">'
+            '<rollbackS3 xmlns="urn:example:umms:ws">'
             '<arg0 xmlns=""><in>'
             '<newPdd xmlns="urn:example:umms:integration:np"/>'
             '<previousPdd xmlns="urn:example:umms:integration:np"/>'
