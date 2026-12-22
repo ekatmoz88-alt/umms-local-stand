@@ -8,7 +8,7 @@ from xml.etree import ElementTree as ET
 import mock_server
 
 SOAP_NS = "http://schemas.xmlsoap.org/soap/envelope/"
-WS_NS = "http://fms.gov.ru"
+WS_NS = "urn:example:umms:ws"
 
 
 class TestMockXsd(unittest.TestCase):
@@ -34,7 +34,7 @@ class TestMockXsd(unittest.TestCase):
         request_xml = f"""<?xml version="1.0" encoding="utf-8"?>
 <soap:Envelope xmlns:soap="{SOAP_NS}">
   <soap:Body>
-    <searchPersonFile xmlns="{WS_NS}"/>
+    <searchPersonFile xmlns="{WS_NS}"><arg0><in/></arg0></searchPersonFile>
   </soap:Body>
 </soap:Envelope>""".encode("utf-8")
 
