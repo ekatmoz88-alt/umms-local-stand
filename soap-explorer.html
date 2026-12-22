@@ -43,8 +43,8 @@ footer{max-width:1180px;margin:24px auto;padding:0 20px 35px;color:var(--muted);
 <button class="scenario active" data-id="searchPersonFile">01 · searchPersonFile<small>Поиск тестового личного дела</small></button>
 <button class="scenario" data-id="processS3">02 · processS3<small>Тестовая обработка сценария S3</small></button>
 <button class="scenario" data-id="rollbackS3">03 · rollbackS3<small>Проверка порядка полей и откат</small></button>
-<label for="endpoint">Локальный endpoint</label><input id="endpoint" value="http://127.0.0.1:8099/mock">
-<p class="meta">Сервер слушает только loopback: 127.0.0.1:8099.</p>
+<label for="endpoint">Локальный endpoint</label><input id="endpoint" value="https://umms-local-stand.onrender.com/mock">
+<p class="meta">Публичный синтетический demo mock-сервер (Render, без авторизации).</p>
 <div class="actions"><button class="action secondary" id="health">Проверить /health</button></div>
 </aside>
 <section class="work"><h2 id="scenario-title">searchPersonFile</h2><p class="meta" id="scenario-desc">Отправляет синтетический запрос поиска. Ответ содержит один тестовый результат.</p>
