@@ -1,0 +1,15 @@
+.git
+.github
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.coverage
+htmlcov
+mock_audit.db
+mock_audit.db-*
+web/node_modules
+web/dist
+tests
+docs

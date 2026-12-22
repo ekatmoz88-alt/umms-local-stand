@@ -6,16 +6,14 @@
 """
 import datetime
 import logging
+import os
 import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from lxml import etree
 
-HOST = "127.0.0.1"
-PORT = 8099
 PATH = "/mock"
-DB_PATH = Path("mock_audit.db")
 
 # SOAP 1.1 envelope namespace.
 # Namespace http://fms.gov.ru используется только тестовым mock-контрактом.
@@ -39,9 +37,27 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 log = logging.getLogger("umms-local-mock")
 
 
+def runtime_config(environ=None) -> tuple[str, int, Path]:
+    """Read validated bind and audit-database settings from the environment."""
+    env = os.environ if environ is None else environ
+    host = env.get("UMMS_MOCK_HOST", "127.0.0.1").strip()
+    if not host:
+        raise ValueError("UMMS_MOCK_HOST must not be empty")
+    try:
+        port = int(env.get("UMMS_MOCK_PORT", "8099"))
+    except ValueError as exc:
+        raise ValueError("UMMS_MOCK_PORT must be an integer") from exc
+    if not 1 <= port <= 65535:
+        raise ValueError("UMMS_MOCK_PORT must be between 1 and 65535")
+    db_path = Path(env.get("UMMS_MOCK_DB_PATH", "mock_audit.db")).expanduser()
+    return host, port, db_path
+
+
 def init_db() -> None:
     """Создаёт только таблицу аудита mock-запросов; авторизация здесь не реализована."""
-    with sqlite3.connect(DB_PATH) as conn:
+    db_path = runtime_config()[2]
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(db_path) as conn:
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS [UserAction] (
@@ -80,7 +96,7 @@ def log_user_action(
     """Записывает событие mock-сервера с синтетическим именем субъекта."""
     init_db()
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
-    with sqlite3.connect(DB_PATH) as conn:
+    with sqlite3.connect(runtime_config()[2]) as conn:
         conn.execute(
             """
             INSERT INTO [UserAction] (
@@ -328,10 +344,11 @@ Handler = UmmsSoapHandler
 
 
 def main() -> None:
+    host, port, _ = runtime_config()
     init_db()
-    server = ThreadingHTTPServer((HOST, PORT), Handler)
-    log.info("UMMS local mock listening on http://%s:%s%s", HOST, PORT, PATH)
-    log.info("Loopback only; this mock is not a production UMMS endpoint.")
+    server = ThreadingHTTPServer((host, port), Handler)
+    log.info("UMMS local mock listening on http://%s:%s%s", host, port, PATH)
+    log.info("Local test mock only; this is not a production UMMS endpoint.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
