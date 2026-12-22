@@ -37,13 +37,13 @@ footer{max-width:1180px;margin:24px auto;padding:0 20px 35px;color:var(--muted);
 <body>
 <header><div class="kicker">UMMS · Local mock stand · SOAP 1.1</div><h1>SOAP Explorer</h1><p>Интерактивная лаборатория XML-запросов к локальному mock-серверу. Выбирай поддерживаемый сценарий, смотри SOAP Envelope, редактируй XML и отправляй тестовый запрос.</p></header>
 <main>
-<div class="notice"><b>Важно о границах:</b> это локальный mock, а не сервер UMMS. Он реализует только <code>searchPersonFile</code>, <code>processS3</code> и <code>rollbackS3</code>. В каталоге ниже перечислены 11 операций, извлечённых из C# proxy; только три реализованы в mock. Все примеры используют синтетические данные.</div>
+<div class="notice"><b>Важно о границах:</b> это синтетический mock, а не сервер UMMS. Он реализует только <code>searchPersonFile</code>, <code>processS3</code> и <code>rollbackS3</code>. Каталог содержит 9 операций из C# proxy и 2 дополнительных mock-only сценария. Примеры используют синтетические данные и namespace <code>urn:example:umms:*</code>.</div>
 <div class="layout">
 <aside><h2>Сценарии mock</h2>
 <button class="scenario active" data-id="searchPersonFile">01 · searchPersonFile<small>Поиск тестового личного дела</small></button>
 <button class="scenario" data-id="processS3">02 · processS3<small>Тестовая обработка сценария S3</small></button>
 <button class="scenario" data-id="rollbackS3">03 · rollbackS3<small>Проверка порядка полей и откат</small></button>
-<label for="endpoint">Локальный endpoint</label><input id="endpoint" value="https://umms-local-stand.onrender.com/mock">
+<label for="endpoint">Public demo endpoint (Render)</label><input id="endpoint" value="https://umms-local-stand.onrender.com/mock">
 <p class="meta">Публичный синтетический demo mock-сервер (Render, без авторизации).</p>
 <div class="actions"><button class="action secondary" id="health">Проверить /health</button></div>
 </aside>
@@ -54,7 +54,7 @@ footer{max-width:1180px;margin:24px auto;padding:0 20px 35px;color:var(--muted);
 <div class="status" id="status" aria-live="polite">Запрос ещё не отправлялся.</div>
 <label>HTTP / SOAP response</label><pre class="response" id="response">Ответ сервера появится здесь.</pre>
 </section></div>
-<section class="catalog"><h2>Каталог операций из C# proxy</h2><p class="meta">Source-based extraction. Наличие метода в proxy не означает, что он реализован в mock.</p>
+<section class="catalog"><h2>Каталог: 9 операций proxy + 2 mock-only сценария</h2><p class="meta">Source-based extraction. Наличие метода в proxy не означает, что он реализован в mock.</p>
 <table><thead><tr><th>Операция</th><th>Статус в mock</th></tr></thead><tbody>
 <tr><td>getAddressDetail</td><td>Только контракт proxy</td></tr><tr><td>getCountryDictionary</td><td>Только контракт proxy</td></tr><tr><td>getDocumentDetail</td><td>Только контракт proxy</td></tr><tr><td>getPersonAddresses</td><td>Только контракт proxy</td></tr><tr><td>getPersonCasesInfo</td><td>Только контракт proxy</td></tr><tr><td>getPersonDocuments</td><td>Только контракт proxy</td></tr><tr><td>issueNewDocument</td><td>Только контракт proxy</td></tr><tr><td>rollbackIssueNewDocument</td><td>Только контракт proxy</td></tr><tr><td>searchPersonFile</td><td><b>Реализована в mock</b></td></tr>
 <tr><td>processS3</td><td><b>Реализована в mock</b></td></tr><tr><td>rollbackS3</td><td><b>Реализована в mock</b></td></tr>
@@ -102,7 +102,7 @@ function choose(id){selected=id;document.querySelectorAll(".scenario").forEach(b
 document.querySelectorAll(".scenario").forEach(b=>b.addEventListener("click",()=>choose(b.dataset.id)));
 $("reset").onclick=()=>choose(selected);
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("request").value);$("status").textContent="XML скопирован."; $("status").className="status ok";}catch(e){$("status").textContent="Не удалось скопировать. Выдели XML вручную."; $("status").className="status bad";}};
-$("health").onclick=async()=>{const base=$("endpoint").value.replace(/\/mock\/?$/,"");try{const r=await fetch(base+"/health");$("response").textContent="HTTP "+r.status+"\n"+await r.text();$("status").textContent=r.ok?"Локальный mock доступен.":"Health check вернул ошибку.";$("status").className="status "+(r.ok?"ok":"bad");}catch(e){$("status").textContent="Нет соединения. Запусти python3 mock_server.py на своём компьютере.";$("status").className="status bad";}};
+$("health").onclick=async()=>{const base=$("endpoint").value.replace(/\/mock\/?$/,"");try{const r=await fetch(base+"/health");$("response").textContent="HTTP "+r.status+"\n"+await r.text();$("status").textContent=r.ok?"Публичный mock доступен.":"Health check вернул ошибку.";$("status").className="status "+(r.ok?"ok":"bad");}catch(e){$("status").textContent="Нет соединения. Проверь доступность Render, CORS и адрес endpoint.";$("status").className="status bad";}};
 $("send").onclick=async()=>{const url=$("endpoint").value.trim();$("status").textContent="Отправка…";$("status").className="status";$("response").textContent="Ожидание ответа…";try{const headers={"Content-Type":"text/xml; charset=utf-8"};const action=$("soap-action").value.trim();if(action)headers.SOAPAction=action;const r=await fetch(url,{method:"POST",headers,body:$("request").value});const body=await r.text();$("response").textContent="HTTP "+r.status+" "+r.statusText+"\n\n"+body;$("status").textContent=r.ok?"Ответ получен.":"Сервер вернул ошибку / SOAP Fault."; $("status").className="status "+(r.ok?"ok":"bad");}catch(e){$("response").textContent=String(e);$("status").textContent="Не удалось выполнить запрос. Проверь, что mock запущен, endpoint указан верно и страница загружена с разрешённого origin."; $("status").className="status bad";}};
 choose(selected);
 </script></body></html>
