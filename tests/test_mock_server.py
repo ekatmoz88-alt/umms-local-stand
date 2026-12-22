@@ -12,20 +12,20 @@ import mock_server
 
 
 SOAP_NS = "http://schemas.xmlsoap.org/soap/envelope/"
-WS_NS = "http://fms.gov.ru"
-NP_NS = "http://fms.gov.ru"
-CORE_NS = "http://fms.gov.ru"
+WS_NS = "urn:example:umms:ws"
+NP_NS = "urn:example:umms:integration:np"
+CORE_NS = "urn:example:umms:core"
 
 ROLLBACK_S3_REQUEST_XML = """<?xml version="1.0" encoding="utf-8"?>
 <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
                xmlns:xsi="http://w3.org"
                xmlns:xsd="http://w3.org">
   <soap:Body>
-    <rollbackS3 xmlns="http://fms.gov.ru">
+    <rollbackS3 xmlns="urn:example:umms:ws">
       <arg0 xmlns="">
         <in>
-          <previousPdd xmlns="http://fms.gov.ru">
-            <person xmlns="http://fms.gov.ru">
+          <previousPdd xmlns="urn:example:umms:integration:np">
+            <person xmlns="urn:example:umms:core">
               <id>1001</id>
               <personId>P-9001</personId>
               <lastName>СИНТЕТИЧЕСКИЙ</lastName>
@@ -33,7 +33,7 @@ ROLLBACK_S3_REQUEST_XML = """<?xml version="1.0" encoding="utf-8"?>
               <middleName>АНДРЕЕВИЧ</middleName>
               <birthDate>1985-05-15</birthDate>
             </person>
-            <document xmlns="http://fms.gov.ru">
+            <document xmlns="urn:example:umms:core">
               <id>2001</id>
               <type>
                 <type>DOCUMENT_TYPE</type>
@@ -46,7 +46,7 @@ ROLLBACK_S3_REQUEST_XML = """<?xml version="1.0" encoding="utf-8"?>
             </document>
             <entered xmlns="http://fms.gov.ru">true</entered>
           </previousPdd>
-          <newPdd xmlns="http://fms.gov.ru">
+          <newPdd xmlns="urn:example:umms:integration:np">
             <person xmlns="http://fms.gov.ru">
               <id>1001</id>
               <personId>P-9001</personId>
@@ -63,13 +63,13 @@ ROLLBACK_S3_REQUEST_XML = """<?xml version="1.0" encoding="utf-8"?>
               <issued>2026-12-14</issued>
             </document>
           </newPdd>
-          <issueNewPddCaseInfo xmlns="http://fms.gov.ru">
-            <id xmlns="http://fms.gov.ru">3001</id>
-            <date xmlns="http://fms.gov.ru">2026-12-14T10:00:00</date>
-            <number xmlns="http://fms.gov.ru">CASE-S3-NEW-01</number>
-            <statusDate xmlns="http://fms.gov.ru">2026-12-14T10:05:00</statusDate>
+          <issueNewPddCaseInfo xmlns="urn:example:umms:integration:np">
+            <id xmlns="urn:example:umms:core">3001</id>
+            <date xmlns="urn:example:umms:core">2026-12-14T10:00:00</date>
+            <number xmlns="urn:example:umms:core">CASE-S3-NEW-01</number>
+            <statusDate xmlns="urn:example:umms:core">2026-12-14T10:05:00</statusDate>
           </issueNewPddCaseInfo>
-          <invalidateBasePddCaseInfo xmlns="http://fms.gov.ru">
+          <invalidateBasePddCaseInfo xmlns="urn:example:umms:integration:np">
             <id xmlns="http://fms.gov.ru">3002</id>
             <date xmlns="http://fms.gov.ru">2026-12-14T10:00:00</date>
             <number xmlns="http://fms.gov.ru">CASE-S3-INV-01</number>
@@ -156,8 +156,8 @@ class TestRollbackS3Contract(unittest.TestCase):
             '<soap:Body>'
             '<rollbackS3 xmlns="http://fms.gov.ru">'
             '<arg0 xmlns=""><in>'
-            '<newPdd xmlns="http://fms.gov.ru"/>'
-            '<previousPdd xmlns="http://fms.gov.ru"/>'
+            '<newPdd xmlns="urn:example:umms:integration:np"/>'
+            '<previousPdd xmlns="urn:example:umms:integration:np"/>'
             '</in></arg0>'
             '</rollbackS3>'
             '</soap:Body>'
